@@ -19,3 +19,4 @@ local.properties
 
 # design exports (kept locally)
 design/
+__pycache__/
