@@ -69,17 +69,8 @@ public class AddConnectionActivity extends Screen implements Account.Listener, C
         tab = known(asked) ? asked : known(last) ? last : FREE;
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        TextView t = title(this, getString(R.string.conn_add_title), 18);
-        t.setPaddingRelative(dp(this, 6), 0, 0, 0);
-        top.addView(t, weight1());
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, getString(R.string.conn_add_title), this::finish);
+        root.addView(bar, full());
         // the tabs stay put above the page: only the page under them scrolls and is redrawn
         tabBar = new FrameLayout(this);
         tabBar.setPaddingRelative(dp(this, 4), 0, dp(this, 4), 0);

@@ -183,23 +183,14 @@ public class FilesActivity extends Screen {
     private void build() {
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4));
-        back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> {
+        // (no hairline on scroll: the path bar under it is part of the header)
+        HeaderBar bar = headerBar(this, "", () -> {
             if (!goBack()) finish();
         });
-        top.addView(back);
-        titleView = single(title(this, "", 18));
-        titleView.setPaddingRelative(dp(this, 6), 0, dp(this, 6), 0);
-        top.addView(titleView, weight1());
-        menu = iconButton(this, R.drawable.ms_more_vert, getString(R.string.files_menu));
-        menu.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        menu.setOnClickListener(v -> menuSheet());
-        top.addView(menu);
-        root.addView(top, full());
+        back = bar.back;
+        titleView = bar.title;
+        menu = bar.addButton(R.drawable.ms_more_vert, getString(R.string.files_menu), v -> menuSheet());
+        root.addView(bar, full());
 
         // where this is, as the agent sees it: a tap on a part goes up to it
         crumbScroll = new HorizontalScrollView(this);

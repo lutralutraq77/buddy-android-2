@@ -19,6 +19,8 @@ import static app.buddy.assistant.Ui.*;
 public class SchedulesActivity extends Screen implements ChatHub.Listener {
     private LinearLayout body;
     private ChatHub hub;
+    /** Scheduled messages cancelled with an Undo toast still showing (chat/id): hidden here, cancelled when it goes. */
+    private final java.util.Set<String> cancelling = new java.util.HashSet<>();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -26,18 +28,10 @@ public class SchedulesActivity extends Screen implements ChatHub.Listener {
         hub = ChatHub.get(this);
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        TextView t = title(this, getString(R.string.schedules_title), 18);
-        t.setPaddingRelative(dp(this, 6), 0, 0, 0);
-        top.addView(t, weight1());
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, getString(R.string.schedules_title), this::finish);
+        root.addView(bar, full());
         ScrollView sv = new ScrollView(this);
+        bar.follow(sv);
         body = column(this);
         body.setPaddingRelative(dp(this, 20), dp(this, 4), dp(this, 20), dp(this, 32));
         sv.addView(body);
@@ -76,7 +70,7 @@ public class SchedulesActivity extends Screen implements ChatHub.Listener {
         body.addView(text(this, getString(R.string.schedules_intro), 13, MUTED), full());
         int n = 0;
         for (Sessions.Session s : new ArrayList<>(hub.sessions.all)) {
-            if (s.schedule == null && s.later.isEmpty()) continue;
+            if (s.schedule == null && shown(s).isEmpty()) continue;
             body.addView(chatCard(s), gap(n++ == 0 ? 14 : 8));
         }
         if (n == 0) body.addView(text(this, getString(R.string.schedules_none), 15, TEXT), gap(18));
@@ -122,7 +116,7 @@ public class SchedulesActivity extends Screen implements ChatHub.Listener {
             btns.addView(pause, pp);
             card.addView(btns, gap(10));
         }
-        for (Schedules.Later l : new ArrayList<>(s.later)) {
+        for (Schedules.Later l : shown(s)) {
             LinearLayout r = row(this);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.addView(icon(this, l.remind ? R.drawable.ms_notifications : R.drawable.ms_schedule, ACCENT_TEXT, 18));
@@ -136,11 +130,39 @@ public class SchedulesActivity extends Screen implements ChatHub.Listener {
             tx.addView(lt);
             r.addView(tx, weight1());
             ImageButton x = iconButton(this, R.drawable.ms_close, getString(R.string.later_cancel), MUTED);
-            x.setOnClickListener(v -> Schedules.cancelLater(this, s, l.id));
+            x.setOnClickListener(v -> cancel(s, l));
             r.addView(x, new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)));
             card.addView(r, gap(8));
         }
         return card;
+    }
+
+    /** The chat's scheduled messages, less the ones cancelled under an Undo toast. */
+    private java.util.List<Schedules.Later> shown(Sessions.Session s) {
+        java.util.List<Schedules.Later> out = new ArrayList<>();
+        for (Schedules.Later l : s.later) if (!cancelling.contains(s.id + "/" + l.id)) out.add(l);
+        return out;
+    }
+
+    /**
+     * Cancels one at once, with Undo while the toast shows: it is only hidden until then. One due before the toast
+     * would have gone is cancelled right away (it would run while it looked cancelled).
+     */
+    private void cancel(Sessions.Session s, Schedules.Later l) {
+        if (l.at - System.currentTimeMillis() < 30_000) {
+            Schedules.cancelLater(this, s, l.id);
+            return;
+        }
+        final String key = s.id + "/" + l.id;
+        cancelling.add(key);
+        render();
+        undoToast(this, getString(R.string.headerbar_later_cancelled), () -> {
+            cancelling.remove(key);
+            if (!isDestroyed()) render();
+        }, () -> {
+            cancelling.remove(key);
+            Schedules.cancelLater(this, s, l.id);
+        });
     }
 
     private LinearLayout.LayoutParams gap(int top) {

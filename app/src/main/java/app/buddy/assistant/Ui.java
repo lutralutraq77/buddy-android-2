@@ -1694,6 +1694,325 @@ final class Ui {
         d.show();
     }
 
+    // ---------------------------------------------------------------- header bar
+
+    /** A screen's header bar with Back at the start (back: what Back does, usually finish); see {@link HeaderBar}. */
+    static HeaderBar headerBar(Activity a, String title, Runnable back) {
+        return new HeaderBar(a, title, back);
+    }
+
+    /**
+     * A header bar, after libadwaita's AdwHeaderBar on a phone: Back at the start, the title centred in the "heading"
+     * style (an optional muted subtitle under it), a few flat buttons at the end. Flat and the window's colour, as
+     * GNOME draws it: the hairline under it shows only once what's below has scrolled (see {@link #follow}).
+     */
+    static final class HeaderBar extends ViewGroup {
+        /** Back (null on a bar made without one), the title, the subtitle (gone until set) and the end buttons. */
+        final ImageButton back;
+        final TextView title, subtitle;
+        final LinearLayout end;
+        private final LinearLayout titles;
+        private final View line;
+        private boolean lineShown;
+
+        private HeaderBar(Activity a, String text, Runnable onBack) {
+            super(a);
+            setBackgroundColor(BG);
+            setPaddingRelative(dp(a, 4), 0, dp(a, 4), 0);
+            if (onBack != null) {
+                back = iconButton(a, R.drawable.ms_arrow_back, a.getString(R.string.perms_back));
+                back.setOnClickListener(v -> onBack.run());
+                addView(back);
+            } else {
+                back = null;
+            }
+            titles = column(a);
+            titles.setGravity(Gravity.CENTER_HORIZONTAL);
+            title = single(text(a, text == null ? "" : text, 17, TEXT));
+            title.setTypeface(sans(a, 700));
+            title.setGravity(Gravity.CENTER);
+            title.setAccessibilityHeading(true);
+            titles.addView(title, wrap());
+            subtitle = single(text(a, "", 12, MUTED));
+            subtitle.setGravity(Gravity.CENTER);
+            subtitle.setVisibility(GONE);
+            titles.addView(subtitle, wrap());
+            addView(titles);
+            end = row(a);
+            addView(end);
+            line = new View(a);
+            line.setBackgroundColor(LINE);
+            line.setAlpha(0f);
+            addView(line);
+        }
+
+        /** The muted line under the title; null or empty hides it. */
+        HeaderBar setSubtitle(CharSequence s) {
+            subtitle.setText(s);
+            subtitle.setVisibility(s == null || s.length() == 0 ? GONE : VISIBLE);
+            return this;
+        }
+
+        /** A flat 48dp icon button at the end (after the ones already there). */
+        ImageButton addButton(int icon, String description, View.OnClickListener l) {
+            ImageButton b = iconButton(getContext(), icon, description);
+            b.setOnClickListener(l);
+            end.addView(b, new LinearLayout.LayoutParams(dp(getContext(), 48), dp(getContext(), 48)));
+            return b;
+        }
+
+        /** The hairline shows while the scroller has content scrolled away above it, as libadwaita's does. */
+        HeaderBar follow(final View scroller) {
+            final Runnable sync = () -> {
+                boolean on = scroller.canScrollVertically(-1);
+                if (on == lineShown) return;
+                lineShown = on;
+                line.animate().alpha(on ? 1f : 0f).setDuration(150).start();
+            };
+            final android.view.ViewTreeObserver.OnScrollChangedListener scrolled = sync::run;
+            scroller.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    v.getViewTreeObserver().addOnScrollChangedListener(scrolled);
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    v.getViewTreeObserver().removeOnScrollChangedListener(scrolled);
+                }
+            });
+            if (scroller.isAttachedToWindow()) scroller.getViewTreeObserver().addOnScrollChangedListener(scrolled);
+            scroller.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> sync.run()); // (content swapped)
+            return this;
+        }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            Context c = getContext();
+            int w = MeasureSpec.getSize(ws);
+            int button = MeasureSpec.makeMeasureSpec(dp(c, 48), MeasureSpec.EXACTLY);
+            int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            int startW = 0;
+            if (back != null && back.getVisibility() != GONE) {
+                back.measure(button, button);
+                startW = back.getMeasuredWidth();
+            }
+            end.measure(any, any);
+            int endW = end.getVisibility() == GONE ? 0 : end.getMeasuredWidth();
+            // truly centred: kept as far from both edges as the wider side needs, whatever is at the other
+            int side = Math.max(getPaddingStart() + startW, getPaddingEnd() + endW) + dp(c, 8);
+            titles.measure(MeasureSpec.makeMeasureSpec(Math.max(0, w - 2 * side), MeasureSpec.AT_MOST), any);
+            int h = Math.max(dp(c, 56), titles.getMeasuredHeight() + dp(c, 12));
+            line.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(1, MeasureSpec.EXACTLY));
+            setMeasuredDimension(w, h);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int w = r - l, h = b - t;
+            if (back != null && back.getVisibility() != GONE) put(back, getPaddingStart(), w, h);
+            if (end.getVisibility() != GONE) put(end, w - getPaddingEnd() - end.getMeasuredWidth(), w, h);
+            int tw = titles.getMeasuredWidth(), th = titles.getMeasuredHeight();
+            titles.layout((w - tw) / 2, (h - th) / 2, (w - tw) / 2 + tw, (h - th) / 2 + th);
+            line.layout(0, h - 1, w, h);
+        }
+
+        /** Lays a child out fromStart pixels in from the start edge (the right one in a right-to-left language). */
+        private void put(View v, int fromStart, int w, int h) {
+            int vw = v.getMeasuredWidth(), vh = v.getMeasuredHeight();
+            int x = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? w - fromStart - vw : fromStart;
+            v.layout(x, (h - vh) / 2, x + vw, (h - vh) / 2 + vh);
+        }
+
+        @Override
+        public boolean shouldDelayChildPressedState() {
+            return false;
+        }
+    }
+
+    // --------------------------------------------------------------------- toasts
+
+    /** The toast on screen, or null: one at a time, a new one closes it. */
+    private static ToastBox shownToast;
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /**
+     * A toast, after libadwaita's AdwToast: a short message in a pill near the bottom (above the bottom nav and the
+     * keyboard) in the screen's opposite contrast, with at most one action, such as Undo. It goes by itself after
+     * about five seconds (longer when the phone's accessibility settings ask for it) and is read out by screen readers.
+     * actionLabel and action may be null.
+     */
+    static void toast(Activity a, String message, String actionLabel, Runnable action) {
+        toast(a, message, actionLabel, action, null);
+    }
+
+    /**
+     * As above; closed runs once if it goes without its action tapped: timed out, replaced by another toast, or its
+     * screen stopped or closed. That is when a change held back for the action to undo is made for good.
+     */
+    static void toast(Activity a, String message, String actionLabel, Runnable action, Runnable closed) {
+        if (shownToast != null) shownToast.close(false, true);
+        if (a.isFinishing() || a.isDestroyed()) { // (nowhere to show it: nothing left to undo it with)
+            if (closed != null) closed.run();
+            return;
+        }
+        shownToast = new ToastBox(a, message, actionLabel, action, closed);
+    }
+
+    /**
+     * GNOME's "undo, not are you sure?": the change shows as done now, and the toast offers Undo. undo puts things
+     * back; commit (may be null) makes the change for good when the toast goes without it.
+     */
+    static void undoToast(Activity a, String message, Runnable undo, Runnable commit) {
+        toast(a, message, a.getString(R.string.headerbar_undo), undo, commit);
+    }
+
+    /** Marks the bottom nav, so a toast keeps above it. */
+    private static final String NAV_TAG = "ui.bottom_nav";
+
+    private static final class ToastBox implements android.app.Application.ActivityLifecycleCallbacks {
+        private final Activity a;
+        private final ViewGroup parent;
+        private final LinearLayout pill;
+        private final Runnable closed;
+        private boolean done;
+        private final Runnable timeout = () -> close(false, true);
+        private final android.view.ViewTreeObserver.OnGlobalLayoutListener place = this::place;
+
+        ToastBox(Activity a, String message, String actionLabel, Runnable action, Runnable closed) {
+            this.a = a;
+            this.closed = closed;
+            // on the window's own root, over whatever the screen is built of
+            parent = (ViewGroup) a.getWindow().getDecorView();
+            pill = row(a);
+            pill.setGravity(Gravity.CENTER_VERTICAL);
+            pill.setMinimumHeight(dp(a, 48));
+            boolean act = actionLabel != null && action != null;
+            pill.setPaddingRelative(dp(a, 20), dp(a, 4), dp(a, act ? 6 : 20), dp(a, 4));
+            pill.setBackground(rounded(a, TEXT, 99)); // inverted: light on dark in a light theme, and the other way
+            pill.setElevation(dp(a, 6));
+            final TextView m = text(a, "", 14, BG);
+            m.setMaxWidth(dp(a, 320));
+            m.setMaxLines(3);
+            m.setEllipsize(TextUtils.TruncateAt.END);
+            m.setPaddingRelative(0, dp(a, 8), 0, dp(a, 8));
+            m.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            pill.addView(m, wrap());
+            if (act) {
+                TextView b = text(a, actionLabel, 14, BG);
+                b.setTypeface(sans(a, 700));
+                b.setGravity(Gravity.CENTER);
+                b.setMinWidth(dp(a, 48));
+                b.setPaddingRelative(dp(a, 14), 0, dp(a, 14), 0);
+                b.setBackground(new android.graphics.drawable.RippleDrawable(
+                        ColorStateList.valueOf(Theme.withAlpha(BG, 0x33)), null, rounded(a, 0xFFFFFFFF, 99)));
+                b.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setClassName(Button.class.getName()); // read out as a button
+                    }
+                });
+                b.setOnClickListener(v -> {
+                    close(true, true);
+                    action.run();
+                });
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(a, 40));
+                bp.setMarginStart(dp(a, 8));
+                pill.addView(b, bp);
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            lp.leftMargin = lp.rightMargin = dp(a, 16);
+            parent.addView(pill, lp);
+            pill.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    close(false, false); // the screen went (closed, or made anew)
+                }
+            });
+            parent.getViewTreeObserver().addOnGlobalLayoutListener(place);
+            a.registerActivityLifecycleCallbacks(this);
+            place();
+            pill.setAlpha(0f);
+            pill.setScaleX(0.94f);
+            pill.setScaleY(0.94f);
+            pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+            // set once it's on screen: a live region reads out a change, so screen readers say it
+            pill.post(() -> m.setText(message));
+            android.view.accessibility.AccessibilityManager am = a.getSystemService(android.view.accessibility.AccessibilityManager.class);
+            int ms = am == null ? 5000 : am.getRecommendedTimeoutMillis(5000,
+                    android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT
+                            | (act ? android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS : 0));
+            MAIN.postDelayed(timeout, ms);
+        }
+
+        /** Above the keyboard, the system's bars and the bottom nav, whichever reaches highest. */
+        private void place() {
+            int lift = 0;
+            android.view.WindowInsets wi = parent.getRootWindowInsets();
+            if (wi != null) lift = wi.getInsets(android.view.WindowInsets.Type.ime() | android.view.WindowInsets.Type.systemBars()).bottom;
+            View nav = parent.findViewWithTag(NAV_TAG);
+            if (nav != null && nav.isShown() && nav.getHeight() > 0) {
+                int[] at = new int[2], root = new int[2];
+                nav.getLocationInWindow(at);
+                parent.getLocationInWindow(root);
+                lift = Math.max(lift, root[1] + parent.getHeight() - at[1] - nav.getPaddingTop());
+            }
+            pill.setTranslationY(-(lift + dp(a, 12)));
+        }
+
+        /** acted: its action was tapped (closed isn't run). */
+        void close(boolean acted, boolean animate) {
+            if (done) return;
+            done = true;
+            if (shownToast == this) shownToast = null;
+            MAIN.removeCallbacks(timeout);
+            a.unregisterActivityLifecycleCallbacks(this);
+            if (parent.getViewTreeObserver().isAlive()) parent.getViewTreeObserver().removeOnGlobalLayoutListener(place);
+            if (animate && pill.isAttachedToWindow()) {
+                pill.animate().alpha(0f).setDuration(150).withEndAction(() -> parent.removeView(pill)).start();
+            } else {
+                MAIN.post(() -> parent.removeView(pill)); // (not while the window is taking its views down)
+            }
+            if (!acted && closed != null) closed.run();
+        }
+
+        @Override
+        public void onActivityStopped(Activity x) {
+            close(false, false); // left for another screen or app: the change is made for good now
+        }
+
+        @Override
+        public void onActivityDestroyed(Activity x) {
+            close(false, false);
+        }
+
+        @Override
+        public void onActivityCreated(Activity x, android.os.Bundle b) {
+        }
+
+        @Override
+        public void onActivityStarted(Activity x) {
+        }
+
+        @Override
+        public void onActivityResumed(Activity x) {
+        }
+
+        @Override
+        public void onActivityPaused(Activity x) {
+        }
+
+        @Override
+        public void onActivitySaveInstanceState(Activity x, android.os.Bundle b) {
+        }
+    }
+
     private static final java.util.regex.Pattern WEB = java.util.regex.Pattern.compile("https?://[^\\s<>\"]+");
 
     /** The text with each web address over 40 characters shown as "site/…/last part"; every address opens on a tap. */
@@ -1796,6 +2115,7 @@ final class Ui {
         wrap.setBackgroundColor(BG);
         wrap.setPaddingRelative(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 14));
         wrap.setClipToPadding(false);
+        wrap.setTag(NAV_TAG); // (a toast keeps above it)
         wrap.addView(bar, full());
         return wrap;
     }

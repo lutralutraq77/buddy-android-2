@@ -50,7 +50,7 @@ public class TerminalActivity extends Screen implements TermView.Callbacks {
         LinearLayout bar = row(this);
         bar.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 4), 0);
         ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.terminal_back), fg);
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
+        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 48), dp(this, 48))); // as the header bars' Back
         back.setOnClickListener(v -> finish());
         bar.addView(back);
         LinearLayout titles = column(this);

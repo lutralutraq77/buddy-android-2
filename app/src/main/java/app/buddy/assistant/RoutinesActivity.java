@@ -48,18 +48,10 @@ public class RoutinesActivity extends Screen {
         }
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        TextView t = title(this, getString(R.string.routines_title), 18);
-        t.setPaddingRelative(dp(this, 6), 0, 0, 0);
-        top.addView(t, weight1());
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, getString(R.string.routines_title), this::finish);
+        root.addView(bar, full());
         ScrollView sv = new ScrollView(this);
+        bar.follow(sv);
         body = column(this);
         body.setPaddingRelative(dp(this, 20), dp(this, 4), dp(this, 20), dp(this, 32));
         sv.addView(body);
@@ -128,8 +120,16 @@ public class RoutinesActivity extends Screen {
             else blanksSheet(name, blanks);
         });
         Button del = button(this, getString(R.string.routines_delete), false);
-        del.setOnClickListener(v -> confirmSheet(this, getString(R.string.routines_delete_title, name),
-                getString(R.string.routines_delete_text), getString(R.string.routines_delete), true, () -> Routines.delete(this, name)));
+        del.setOnClickListener(v -> { // gone at once, with Undo: it goes back where it was
+            List<JSONObject> before = Routines.all(this);
+            int at = -1;
+            for (int i = 0; i < before.size(); i++) if (before.get(i).optString("name").equalsIgnoreCase(name)) at = i;
+            if (at < 0) return;
+            final JSONObject saved = before.get(at);
+            final int index = at;
+            Routines.delete(this, name);
+            undoToast(this, getString(R.string.headerbar_routine_deleted), () -> Routines.restore(this, saved, index), null);
+        });
         btns.addView(run, new LinearLayout.LayoutParams(0, dp(this, 40), 1));
         LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(0, dp(this, 40), 1);
         dp.setMarginStart(dp(this, 8));

@@ -36,15 +36,10 @@ public class ConnectionActivity extends Screen implements Connections.Listener, 
         id = getIntent().getStringExtra("id");
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, null, this::finish); // (the service's name heads the page itself)
+        root.addView(bar, full());
         ScrollView sv = new ScrollView(this);
+        bar.follow(sv);
         body = column(this);
         body.setPaddingRelative(dp(this, 20), 0, dp(this, 20), dp(this, 32));
         sv.addView(body);

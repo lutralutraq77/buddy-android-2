@@ -35,13 +35,11 @@ public class SignInActivity extends Screen implements Account.Listener {
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
         root.setFitsSystemWindows(true);
-        LinearLayout top = row(this);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.signin_back));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, null, this::finish); // (the page has its own big title)
+        bar.back.setContentDescription(getString(R.string.signin_back));
+        root.addView(bar, full());
         ScrollView scroll = new ScrollView(this);
+        bar.follow(scroll);
         body = column(this);
         body.setPaddingRelative(dp(this, 24), dp(this, 8), dp(this, 24), dp(this, 24));
         scroll.addView(body);

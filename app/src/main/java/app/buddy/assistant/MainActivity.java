@@ -26,6 +26,8 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
     /** The archived chats are shown instead of the others (see setArchivedView). */
     private boolean showArchived;
     private FrameLayout navSlot;
+    /** Chats deleted with an Undo toast still showing: hidden here, deleted for good when the toast goes. */
+    private final java.util.Set<String> deleting = new java.util.HashSet<>();
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -212,7 +214,8 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         // archived chats: a view of their own, one tap from the top (it was a section at the very end of the list)
         final List<Sessions.Session> archived = new ArrayList<>(); // (a helper's chat is listed by its parent's)
         for (Sessions.Session ses : hub.sessions.all)
-            if (ses.parent.isEmpty() && ses.archived && !ses.running && !ses.messages.isEmpty()) archived.add(ses);
+            if (ses.parent.isEmpty() && ses.archived && !ses.running && !ses.messages.isEmpty() && !deleting.contains(ses.id))
+                archived.add(ses);
         java.util.Collections.sort(archived, (a, b) -> Long.compare(b.updated, a.updated));
         int archivedCount = archived.size();
         if (archivedCount == 0 && showArchived) archivedMode(false); // the last one was taken out of the archive
@@ -289,6 +292,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         List<Sessions.Session> working = new ArrayList<>(), pinned = new ArrayList<>(), recent = new ArrayList<>();
         for (Sessions.Session ses : hub.sessions.all) {
             if (!ses.parent.isEmpty()) continue; // a helper: its parent's chat lists it
+            if (deleting.contains(ses.id)) continue; // (until its Undo toast goes)
             if (ses.running) working.add(ses);
             else if (ses.messages.isEmpty()) continue; // hide untouched new chats
             else if (ses.archived) continue; // in the archived list above
@@ -476,9 +480,15 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         }), full());
         c.addView(menuRow(getString(ses.archived ? R.string.chat_menu_unarchive : R.string.chat_menu_archive), TEXT, () -> {
             d[0].dismiss();
+            final boolean wasPinned = ses.pinned;
             hub.setArchived(ses, !ses.archived);
-            if (ses.archived) android.widget.Toast.makeText(this, ses.schedule != null || !ses.later.isEmpty()
-                    ? R.string.chat_archived_scheduled : R.string.chat_archived, android.widget.Toast.LENGTH_SHORT).show();
+            // as GNOME would: done at once, with Undo (archiving unpins: undoing pins it again)
+            if (ses.archived) undoToast(this, getString(ses.schedule != null || !ses.later.isEmpty()
+                    ? R.string.chat_archived_scheduled : R.string.chat_archived), () -> {
+                if (!hub.sessions.all.contains(ses)) return;
+                hub.setArchived(ses, false);
+                if (wasPinned) hub.setPinned(ses, true);
+            }, null);
         }), full());
         c.addView(menuRow(getString(R.string.main_delete_action), ERR, () -> {
             d[0].dismiss();
@@ -620,7 +630,19 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
             final long size = own == null ? 0 : folderSize(own);
             runOnUiThread(() -> {
                 if (isFinishing()) return;
-                if (size <= 0) {
+                if (size <= 0 && !ses.running) { // nothing of it left on disk: gone at once, with Undo while the toast shows
+                    deleting.add(ses.id);
+                    render();
+                    undoToast(this, getString(R.string.headerbar_chat_deleted), () -> {
+                        deleting.remove(ses.id);
+                        if (!isDestroyed()) render();
+                    }, () -> {
+                        deleting.remove(ses.id);
+                        if (hub.sessions.all.contains(ses)) hub.delete(ses);
+                    });
+                    return;
+                }
+                if (size <= 0) { // a run under way stops with it, and that can't be undone: asked first
                     confirmSheet(this, getString(R.string.main_delete_title), ses.label(), getString(R.string.main_delete_action), true,
                             () -> hub.delete(ses));
                     return;

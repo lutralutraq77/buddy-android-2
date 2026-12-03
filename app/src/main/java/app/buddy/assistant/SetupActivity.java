@@ -51,20 +51,13 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
         root.setFitsSystemWindows(true);
+        HeaderBar bar = null;
         if (page != null) { // a page: Back and its name on top, no tabs below
-            LinearLayout top = row(this);
-            top.setGravity(Gravity.CENTER_VERTICAL);
-            top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-            android.widget.ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-            back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-            back.setOnClickListener(v -> finish());
-            top.addView(back);
-            TextView t = title(this, pageTitle(), 18);
-            t.setPaddingRelative(dp(this, 6), 0, 0, 0);
-            top.addView(t, weight1());
-            root.addView(top, full());
+            bar = headerBar(this, pageTitle(), this::finish);
+            root.addView(bar, full());
         }
         scroll = new ScrollView(this);
+        if (bar != null) bar.follow(scroll);
         list = column(this);
         list.setPaddingRelative(0, dp(this, 12), 0, dp(this, 24));
         scroll.addView(list);
