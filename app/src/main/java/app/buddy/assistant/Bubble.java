@@ -230,19 +230,19 @@ final class Bubble implements ChatHub.Listener {
     };
 
     /**
-     * Sizes the collapsed bubble for its style. The dot is 14dp to see, but its touch area stays about 40dp: still
-     * easy to tap and drag, while covering far less of the app under it than the 82dp face.
+     * Sizes the collapsed bubble for its style. The dot is 20dp to see, and its touch area about 44dp: easy to tap
+     * and drag, while covering far less of the app under it than the 82dp face.
      */
     private void sizeFace() {
         boolean d = dot();
-        int faceDp = d ? 14 : 60, ringDp = d ? 26 : 74, pad = d ? 7 : 4;
+        int faceDp = d ? 20 : 60, ringDp = d ? 32 : 74, pad = d ? 6 : 4;
         bubbleFrame.setPaddingRelative(dp(pad), dp(pad), dp(pad), dp(pad));
         ring.setLayoutParams(new FrameLayout.LayoutParams(dp(ringDp), dp(ringDp), Gravity.CENTER));
         face.setLayoutParams(new FrameLayout.LayoutParams(dp(faceDp), dp(faceDp), Gravity.CENTER));
         holdRing.setLayoutParams(new FrameLayout.LayoutParams(dp(ringDp), dp(ringDp), Gravity.CENTER));
         faceBox.setLayoutParams(new LinearLayout.LayoutParams(dp(ringDp), dp(ringDp)));
         face.setElevation(dp(d ? 2 : 5));
-        int b = d ? 8 : 14;
+        int b = d ? 9 : 14;
         badge.setLayoutParams(new FrameLayout.LayoutParams(dp(b), dp(b), Gravity.TOP | Gravity.END));
     }
 
@@ -3506,8 +3506,11 @@ final class Bubble implements ChatHub.Listener {
             d.setStroke(Math.max(1, dp(1)), 0xE6FFFFFF);
             face.setImageDrawable(d);
             if (face.getOutlineProvider() != ROUND) face.setOutlineProvider(ROUND); // (its shadow: round, not the face's)
+            dotAlpha();
             return;
         }
+        face.animate().cancel();
+        face.setAlpha(1f);
         android.graphics.drawable.Drawable own = Face.bubble(svc);
         if (own == null) face.setImageResource(res);
         else if (face.getDrawable() != own) {
@@ -3517,6 +3520,21 @@ final class Bubble implements ChatHub.Listener {
         }
         android.view.ViewOutlineProvider outline = own != null ? null : BODY;
         if (face.getOutlineProvider() != outline) face.setOutlineProvider(outline);
+    }
+
+    /** A finger is on the collapsed bubble (see DragListener). */
+    private boolean touching;
+
+    /**
+     * The dot at rest is half see-through, so it stays out of the way of the app under it; it's solid while it's
+     * touched or has something to show (working, dragged, fired up).
+     */
+    private void dotAlpha() {
+        boolean resting = !touching && (faceRes == R.drawable.bubble_face || faceRes == R.drawable.bubble_face_paused);
+        float a = dot() && resting ? 0.5f : 1f;
+        if (face.getAlpha() == a) return;
+        face.animate().cancel();
+        face.animate().alpha(a).setDuration(touching ? 80 : 250).start();
     }
 
     /** An animated picture on the bubble plays again from its start: the phone was just unlocked (issue #68). */
@@ -4159,6 +4177,8 @@ final class Bubble implements ChatHub.Listener {
                     startY = lp.y;
                     dragging = false;
                     menu = false;
+                    touching = true;
+                    dotAlpha();
                     if (radial.isOpen()) radial.close(true);
                     face.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
                     holdRing.begin(ViewConfiguration.getLongPressTimeout());
@@ -4220,6 +4240,8 @@ final class Bubble implements ChatHub.Listener {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
+                    touching = false;
+                    dotAlpha();
                     face.removeCallbacks(hold);
                     holdRing.cancel();
                     if (menu) {
@@ -4268,6 +4290,8 @@ final class Bubble implements ChatHub.Listener {
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    touching = false;
+                    dotAlpha();
                     face.removeCallbacks(hold);
                     holdRing.cancel();
                     if (menu) return true;

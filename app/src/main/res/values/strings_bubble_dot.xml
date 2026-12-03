@@ -4,5 +4,5 @@
     <string name="setup_bubble_style">Bubble</string>
     <string name="setup_bubble_dot">Dot</string>
     <string name="setup_bubble_face">Face</string>
-    <string name="setup_bubble_dot_note">A small orange dot at the top right. Tap it to open the chat, hold it for actions, drag it anywhere. The face below shows when you pick Face.</string>
+    <string name="setup_bubble_dot_note">A small orange dot at the top right, half see-through until you touch it or Buddy is at work. Tap it to open the chat, hold it for actions, drag it anywhere. The face below shows when you pick Face.</string>
 </resources>
