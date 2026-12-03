@@ -100,7 +100,7 @@ final class Voice {
     }
 
     static boolean listening() {
-        return current != null || ClaudeDictation.active() || CodexDictation.active();
+        return current != null || ClaudeDictation.active() || CodexDictation.active() || WhisperDictation.active();
     }
 
     /** Languages offered for voice: {BCP-47 tag, name}. */
@@ -120,16 +120,19 @@ final class Voice {
         String engine = engine(c), lang = Prefs.voiceLang(c);
         if ("claude".equals(engine) && ClaudeDictation.supports(lang)) ClaudeDictation.prepare(c, lang);
         else if ("chatgpt".equals(engine)) CodexDictation.prepare(c);
+        else if ("onphone".equals(engine)) WhisperDictation.prepare(c);
     }
 
     /**
      * The engine to use: the one chosen in Settings, except that "the phone's" falls back to Claude's or ChatGPT's
      * dictation, whichever is signed in, on a phone with no speech recognition service of its own (GrapheneOS or
-     * other phones without Google's apps), where it could only fail.
+     * other phones without Google's apps), where it could only fail. Whisper on this phone comes first once its model
+     * is downloaded: no account, nothing leaves the phone.
      */
     static String engine(Context c) {
         String chosen = Prefs.voiceEngine(c);
         if (!"phone".equals(chosen) || SpeechRecognizer.isRecognitionAvailable(c)) return chosen;
+        if (WhisperDictation.ready(c)) return "onphone";
         if (SetupState.planSignedIn(c, "claude") && ClaudeDictation.supports(Prefs.voiceLang(c))) return "claude";
         if (SetupState.planSignedIn(c, "codex")) return "chatgpt";
         return chosen;
@@ -150,6 +153,7 @@ final class Voice {
             return unwatchOnError(l, ClaudeDictation.listen(c, lang, l));
         }
         if ("chatgpt".equals(engine)) return unwatchOnError(l, CodexDictation.listen(c, l));
+        if ("onphone".equals(engine)) return unwatchOnError(l, WhisperDictation.listen(c, lang, l));
         if (!SpeechRecognizer.isRecognitionAvailable(c)) return unwatchOnError(l, c.getString(R.string.voice_no_recognizer));
         current = l;
         l.onStatus(c.getString(R.string.voice_starting));
@@ -300,6 +304,10 @@ final class Voice {
             CodexDictation.finish();
             return;
         }
+        if (WhisperDictation.active()) {
+            WhisperDictation.finish();
+            return;
+        }
         if (recognizer != null) recognizer.stopListening();
     }
 
@@ -310,6 +318,10 @@ final class Voice {
         }
         if (CodexDictation.active()) {
             CodexDictation.cancel();
+            return;
+        }
+        if (WhisperDictation.active()) {
+            WhisperDictation.cancel();
             return;
         }
         Listener l = current;
@@ -360,15 +372,48 @@ final class Voice {
             });
             return;
         }
+        if ("espeak".equals(Prefs.speechEngine(c))) {
+            ESpeak.speak(c, clean);
+            return;
+        }
         phoneSpeak(c, clean);
     }
 
+    /**
+     * The phone has a text-to-speech engine (an app that offers one). GrapheneOS and other phones without Google's
+     * apps may have none: eSpeak NG in Buddy reads then, and Settings says where natural voices come from.
+     */
+    static boolean hasTtsEngine(Context c) {
+        try {
+            return !c.getPackageManager().queryIntentServices(
+                    new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).isEmpty();
+        } catch (Exception e) {
+            return true; // (can't tell: the phone's voice, as before)
+        }
+    }
+
+    /** The engine failed to start (possibly inside TextToSpeech's constructor, before tts was even set). */
+    private static boolean ttsDead;
+
     private static void phoneSpeak(Context c, String clean) {
         appCtx = c.getApplicationContext();
+        if (ttsDead) {
+            ttsDead = false;
+            if (tts != null) tts.shutdown();
+            tts = null;
+        }
+        if (tts == null && !hasTtsEngine(c)) {
+            ESpeak.speak(c, clean);
+            return;
+        }
         if (tts == null) {
             pending = clean;
             tts = new TextToSpeech(c.getApplicationContext(), status -> {
                 ttsReady = status == TextToSpeech.SUCCESS;
+                if (!ttsReady) { // the engine wouldn't start: eSpeak NG reads what waited; the next reply tries again
+                    ttsDead = true;
+                    if (pending != null && appCtx != null) ESpeak.speak(appCtx, pending);
+                }
                 if (ttsReady) {
                     tts.setAudioAttributes(new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -431,7 +476,7 @@ final class Voice {
 
     private static Context appCtx;
 
-    private static java.util.Locale detectLanguage(Context c, String text) {
+    static java.util.Locale detectLanguage(Context c, String text) {
         try {
             android.view.textclassifier.TextClassificationManager m =
                     c.getSystemService(android.view.textclassifier.TextClassificationManager.class);
@@ -447,12 +492,14 @@ final class Voice {
 
     /** Buddy is reading something aloud (phone voice or ChatGPT's). */
     static boolean isSpeaking() {
-        return CodexSpeech.active() || ElevenLabs.active() || (tts != null && ttsReady && tts.isSpeaking());
+        return CodexSpeech.active() || ElevenLabs.active() || ESpeak.active()
+                || (tts != null && ttsReady && tts.isSpeaking());
     }
 
     static void stopSpeaking() {
         CodexSpeech.stop();
         ElevenLabs.stop();
+        ESpeak.stop();
         if (tts != null && ttsReady) tts.stop();
     }
 }

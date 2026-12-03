@@ -1029,15 +1029,17 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         java.util.Set<String> noVoice = new java.util.HashSet<>();
         if (!SetupState.planSignedIn(this, "claude")) noVoice.add("claude");
         if (!SetupState.planSignedIn(this, "codex")) noVoice.add("chatgpt");
-        vc.addView(segmented(this, new String[][]{{"phone", getString(R.string.setup_voice_phone)}, {"claude", "Claude"},
-                        {"chatgpt", "ChatGPT"}},
+        vc.addView(segmented(this, new String[][]{{"phone", getString(R.string.setup_voice_phone)},
+                        {"onphone", getString(R.string.setup_voice_onphone)}, {"claude", "Claude"}, {"chatgpt", "ChatGPT"}},
                 engine, false, v -> {
                     Prefs.setVoiceEngine(this, v);
                     render();
                 }, noVoice, this::needSignIn), topGap(8));
         String engineNote = getString("claude".equals(engine) ? R.string.setup_voice_input_claude
-                : "chatgpt".equals(engine) ? R.string.setup_voice_input_chatgpt : R.string.setup_voice_input_phone);
+                : "chatgpt".equals(engine) ? R.string.setup_voice_input_chatgpt
+                : "onphone".equals(engine) ? R.string.setup_voice_input_onphone : R.string.setup_voice_input_phone);
         vc.addView(text(this, engineNote, 13, MUTED), topGap(8));
+        if ("onphone".equals(engine)) whisperRows(vc);
         // when listening ends: the engine waits for quiet, which noise around never gives (#60)
         vc.addView(fieldLabel(getString(R.string.setup_voice_pause), null), topGap(16));
         vc.addView(segmented(this, new String[][]{{"0", getString(R.string.setup_voice_auto)},
@@ -1059,14 +1061,21 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         vc.addView(fieldLabel(getString(R.string.setup_voice_output), null), topGap(16));
         String speech = Prefs.speechEngine(this);
         vc.addView(segmented(this, new String[][]{{"phone", getString(R.string.setup_voice_phone)}, {"chatgpt", "ChatGPT"},
-                        {"elevenlabs", "ElevenLabs"}},
+                        {"elevenlabs", "ElevenLabs"}, {"espeak", "eSpeak NG"}},
                 speech, false, v -> {
             Prefs.setSpeechEngine(this, v);
             render();
         }, noVoice, this::needSignIn), topGap(8));
         vc.addView(text(this, getString("chatgpt".equals(speech) ? R.string.setup_voice_output_chatgpt
                 : "elevenlabs".equals(speech) ? R.string.setup_voice_output_elevenlabs
+                : "espeak".equals(speech) ? R.string.setup_voice_output_espeak
                 : R.string.setup_voice_output_phone), 13, MUTED), topGap(8));
+        if (!Voice.hasTtsEngine(this)) { // (GrapheneOS without a speech engine app): where natural voices come from
+            vc.addView(text(this, getString(R.string.setup_voice_no_tts), 13, MUTED), topGap(8));
+            Button sherpa = button(this, getString(R.string.setup_voice_find_sherpa), false);
+            sherpa.setOnClickListener(v -> openLink(this, "https://search.f-droid.org/?q=SherpaTTS"));
+            vc.addView(sherpa, topGap(8));
+        }
         if ("elevenlabs".equals(speech)) elevenLabsRows(vc);
         if ("chatgpt".equals(speech)) {
             LinearLayout voices = segmented(this, CodexSpeech.VOICES, Prefs.speechVoice(this), false, v -> {
@@ -1908,6 +1917,74 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
             chooseMirror(Mirrors.CUSTOM);
         });
         d.show();
+    }
+
+    /** Whisper on this phone: the speech model, its download (progress, cancel) and delete. */
+    private void whisperRows(LinearLayout vc) {
+        final WhisperDictation.Model cur = WhisperDictation.chosen(this);
+        String[][] models = new String[WhisperDictation.MODELS.length][];
+        for (int i = 0; i < models.length; i++) models[i] = new String[]{WhisperDictation.MODELS[i].id, WhisperDictation.MODELS[i].label};
+        vc.addView(fieldLabel(getString(R.string.whisper_model), null), topGap(16));
+        vc.addView(segmented(this, models, cur.id, false, v -> {
+            WhisperDictation.choose(this, WhisperDictation.model(v));
+            render();
+        }), topGap(8));
+        vc.addView(text(this, getString(cur.note), 13, MUTED), topGap(8));
+        String size = android.text.format.Formatter.formatShortFileSize(this, cur.size);
+        if (WhisperDictation.downloaded(this, cur) && WhisperDictation.engineReady(this)) {
+            LinearLayout r = row(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(text(this, getString(R.string.whisper_downloaded, size), 14, TEXT), weight1());
+            Button del = button(this, getString(R.string.whisper_delete), false);
+            del.setTextColor(ERR);
+            del.setOnClickListener(v -> confirmSheet(this, getString(R.string.whisper_delete), getString(R.string.whisper_delete_info),
+                    getString(R.string.whisper_delete), true, () -> {
+                        WhisperDictation.delete(this, cur);
+                        render();
+                    }));
+            r.addView(del, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(this, 40)));
+            vc.addView(r, topGap(10));
+        } else if (cur.id.equals(WhisperDictation.downloading)) {
+            final TextView st = text(this, "", 13, MUTED);
+            vc.addView(st, topGap(10));
+            Button cancel = button(this, getString(R.string.whisper_cancel), false);
+            cancel.setOnClickListener(v -> WhisperDictation.cancelDownload(this));
+            vc.addView(cancel, topGap(8));
+            new Runnable() { // the progress, each second, until the download ends (then the screen shows how it went)
+                @Override
+                public void run() {
+                    if (!cur.id.equals(WhisperDictation.downloading)) {
+                        if (st.isAttachedToWindow()) render();
+                        return;
+                    }
+                    st.setText(!WhisperDictation.engineReady(SetupActivity.this) ? getString(R.string.whisper_installing)
+                            : getString(R.string.whisper_downloading,
+                            android.text.format.Formatter.formatShortFileSize(SetupActivity.this, WhisperDictation.progress(SetupActivity.this, cur)),
+                            android.text.format.Formatter.formatShortFileSize(SetupActivity.this, WhisperDictation.size(SetupActivity.this, cur))));
+                    st.postDelayed(this, 1000);
+                }
+            }.run();
+        } else {
+            Button dl = button(this, getString(R.string.whisper_download, size), true);
+            boolean other = WhisperDictation.downloading != null; // (one download at a time)
+            dl.setEnabled(!other);
+            if (other) dl.setAlpha(0.38f);
+            dl.setOnClickListener(v -> {
+                final android.content.Context app = getApplicationContext();
+                WhisperDictation.downloading = cur.id; // (at once: the screen shows the progress)
+                new Thread(() -> {
+                    String err = WhisperDictation.download(app, cur);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (err != null && !WhisperDictation.cancelled) messageSheet(this, getString(R.string.whisper_download_failed),
+                                err, getString(R.string.bubble_close), false, null);
+                        render();
+                    });
+                }, "whisper-download").start();
+                render();
+            });
+            vc.addView(dl, topGap(10));
+        }
     }
 
     /** The account's ElevenLabs voices, once loaded (for the voice picker). */
