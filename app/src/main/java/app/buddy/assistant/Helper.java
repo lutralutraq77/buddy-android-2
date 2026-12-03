@@ -33,6 +33,7 @@ final class Helper {
             {"linux/onphone-get", "/root/bin/onphone-get", "700"}, // fetches models on this phone (see OnPhone)
             {"linux/whisper-get", "/root/bin/whisper-get", "700"}, // whisper.cpp and its models (see WhisperDictation)
             {"linux/whisper-worker.py", "/root/bin/whisper-worker.py", "600"}, // keeps a whisper model loaded
+            {"linux/mcp-stdio-bridge", "/root/bin/mcp-stdio-bridge", "700"}, // runs the user's local MCP servers (LocalMcp)
             {"linux/AGENTS.md", "/root/.buddy/work/AGENTS.md", "600"},
             {"linux/android-app/SKILL.md", "/root/.buddy/work/.claude/skills/android-app/SKILL.md", "600"},
             {"linux/android-app/build-apk.sh", "/root/.buddy/work/.claude/skills/android-app/build-apk.sh", "700"},

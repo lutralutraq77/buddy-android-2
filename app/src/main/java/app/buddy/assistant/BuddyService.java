@@ -484,6 +484,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
         RemoteSession.stop();
         SshServer.stop();
         CodexRemote.stop();
+        LocalMcp.stopAll(); // the local MCP servers Buddy keeps running live as long as this service
         main.removeCallbacks(updateCheck);
         if (server != null) server.stop();
         if (autoPause != null) autoPause.stop();
