@@ -246,8 +246,8 @@ public class OnboardingActivity extends Screen implements Account.Listener {
             }
         });
         ImageView face = new ImageView(this);
-        face.setImageResource(R.drawable.bubble_face);
-        tile.addView(face, new FrameLayout.LayoutParams(dp(this, 64), dp(this, 64), Gravity.CENTER));
+        face.setImageResource(R.drawable.ic_launcher_foreground); // the app icon (108-unit art, 72 visible: 1.5x)
+        tile.addView(face, new FrameLayout.LayoutParams(dp(this, 132), dp(this, 132), Gravity.CENTER));
         c.addView(tile, new LinearLayout.LayoutParams(dp(this, 88), dp(this, 88)));
         TextView t = title(this, getString(R.string.onboarding_welcome_title), 28);
         t.setGravity(Gravity.CENTER);

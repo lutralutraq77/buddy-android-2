@@ -195,9 +195,10 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
                 o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(MainActivity.this, 12));
             }
         });
+        // the app icon itself (its 108-unit art is drawn at 1.5x so its 72-unit visible part fills the tile)
         ImageView face = new ImageView(this);
-        Face.set(face, R.drawable.bubble_face);
-        int fs = dp(this, Face.size(this, 26, 32));
+        face.setImageResource(R.drawable.ic_launcher_foreground);
+        int fs = dp(this, 54);
         tile.addView(face, new FrameLayout.LayoutParams(fs, fs, Gravity.CENTER));
         top.addView(tile, new LinearLayout.LayoutParams(dp(this, 36), dp(this, 36)));
         LinearLayout name = column(this);
