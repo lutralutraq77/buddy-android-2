@@ -1,0 +1,121 @@
+name: Fork release
+
+# Builds this fork's APK, signs it with the fork's own key, and publishes it as a GitHub release:
+# releases/latest/download/buddy-fork.apk is always the newest build.
+#
+# It ships the F-Droid flavour: the GitHub flavour's self-updater checks upstream's releases
+# (ghorbelhamdi/buddy-android), whose APKs don't carry this fork's changes or its signature.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   BUDDY_KEYSTORE_BASE64    the fork's keystore (buddy-fork-release.jks), base64-encoded
+#   BUDDY_KEYSTORE_PASSWORD  its password
+# Without them it stops before building: an unsigned APK can't be installed, and one signed with
+# another key can't update the installed app.
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to create the release
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: 27.2.12479018
+  # The fork's signing certificate (SHA-256). The build refuses to publish an APK signed by anything else,
+  # so a wrong or replaced secret can't ship an APK that won't update the installed app.
+  FORK_CERT_SHA256: 2d5c4055399946bf35e1a32446f62515c19e6afd7f96e0679803dbd61c5bb152
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the signing secrets are set
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BUDDY_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BUDDY_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the BUDDY_KEYSTORE_BASE64 and BUDDY_KEYSTORE_PASSWORD repository secrets (see the top of this file)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true # proot and libandroid-shmem (third_party/)
+
+      # buddy-run's translation of each agent's output, on recorded runs: don't publish if it broke
+      - name: Test the helper on recorded agent output
+        run: bash linux/test/run.sh
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      # proot, talloc, libandroid-shmem and the pty helper, from source with a fixed NDK (proot's build needs GNU awk)
+      - name: Build native libraries
+        run: |
+          command -v gawk >/dev/null || sudo apt-get install -y -q gawk
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" native/build.sh
+
+      - name: Decode the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BUDDY_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "BUDDY_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      # app/build.gradle.kts signs the release with BUDDY_KEYSTORE / BUDDY_KEYSTORE_PASSWORD (alias "buddy")
+      - name: Build the APK
+        env:
+          BUDDY_KEYSTORE_PASSWORD: ${{ secrets.BUDDY_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon assembleFdroidRelease
+
+      - name: Check its signature
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
+          apk=$(find app/build/outputs/apk/fdroid/release -name '*.apk' | head -1)
+          "$apksigner" verify --print-certs "$apk" > certs.txt
+          cat certs.txt
+          signers=$(grep -c '^Signer #[0-9]* certificate SHA-256' certs.txt)
+          got=$(grep '^Signer #1 certificate SHA-256 digest:' certs.txt | awk '{print $NF}')
+          if [ "$signers" != 1 ] || [ "$got" != "$FORK_CERT_SHA256" ]; then
+            echo "::error::The APK isn't signed with the fork's key (got $got). Check the BUDDY_KEYSTORE_BASE64 secret."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/release.jks"
+          mkdir -p dist
+          cp "$apk" dist/buddy-fork.apk
+          echo "APK=dist/buddy-fork.apk" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: buddy-fork-apk
+          path: dist/buddy-fork.apk
+
+      # one release per build, the newest marked latest; the version is Buddy's own (BuildInfo.java)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -o 'VERSION = "[^"]*"' app/src/main/java/app/buddy/assistant/BuildInfo.java | cut -d'"' -f2)
+          tag="fork-$version-build$GITHUB_RUN_NUMBER"
+          sha=$(sha256sum "$APK" | cut -d' ' -f1)
+          {
+            echo "Buddy $version with this fork's changes, built from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7}."
+            echo
+            echo "Download **buddy-fork.apk** (arm64, Android 11+). It updates an installed copy of this fork; it can't"
+            echo "install over the official Buddy (different signature): uninstall that first."
+            echo
+            echo "SHA-256: \`$sha\`"
+          } > notes.md
+          gh release create "$tag" "$APK" --target "$GITHUB_SHA" --title "Buddy $version (fork build $GITHUB_RUN_NUMBER)" \
+            --notes-file notes.md --latest
