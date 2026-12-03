@@ -1021,7 +1021,18 @@ final class Ui {
     }
 
     static String linkText(String text) {
-        return markdown(text, null, true).toString();
+        CharSequence md = markdown(text, null, true);
+        if (!(md instanceof android.text.Spanned)) return md.toString();
+        // maths as plain text: its raised parts as ^(…), which spans alone would lose
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(md);
+        MathSpan[] ms = b.getSpans(0, b.length(), MathSpan.class);
+        java.util.Arrays.sort(ms, (x, y) -> b.getSpanStart(y) - b.getSpanStart(x));
+        for (MathSpan s : ms) {
+            int a = b.getSpanStart(s), z = b.getSpanEnd(s);
+            String p = MathText.plain(s.latex);
+            b.replace(a, z, b.subSequence(a, z).toString().indexOf('\n') < 0 ? p.replace('\n', ' ') : p);
+        }
+        return b.toString();
     }
 
     private static final java.util.regex.Pattern MD_INLINE = java.util.regex.Pattern.compile(
@@ -1031,7 +1042,8 @@ final class Ui {
                     + "|\\*\\*(?!\\s)(.+?)\\*\\*|__(?!\\s)(.+?)__" // 6, 7: bold
                     + "|~~(.+?)~~" // 8: struck through
                     + "|(?<![\\w*])\\*(?![\\s*])(.+?)(?<!\\s)\\*(?![\\w*])" // 9: italic; not a * b * c
-                    + "|(?<![\\w_])_(?![\\s_])(.+?)(?<!\\s)_(?![\\w_])"); // 10: italic; not snake_case
+                    + "|(?<![\\w_])_(?![\\s_])(.+?)(?<!\\s)_(?![\\w_])" // 10: italic; not snake_case
+                    + "|" + MathText.INLINE_MATH); // 11, 12, 13: maths, $$…$$, $…$ (not a price) and \(…\)
     private static final java.util.regex.Pattern MD_HEADING = java.util.regex.Pattern.compile("#{1,6}\\s+(.*?)\\s*#*\\s*"),
             MD_BULLET = java.util.regex.Pattern.compile("(\\s*)[-*+]\\s+(.*)"),
             MD_NUMBER = java.util.regex.Pattern.compile("(\\s*)(\\d{1,3}[.)])\\s+(.*)"),
@@ -1055,6 +1067,7 @@ final class Ui {
             String l = lines[i];
             int start = out.length();
             java.util.regex.Matcher m;
+            MathText.Block mb;
             if (l.trim().startsWith("```")) {
                 if (code < 0) {
                     code = start;
@@ -1065,6 +1078,11 @@ final class Ui {
                 code = -1;
             } else if (code >= 0) {
                 out.append(l);
+            } else if ((mb = MathText.display(lines, i)) != null) {
+                // a formula on lines of its own (where tableParts didn't make it a block: a user's message, previews)
+                math(out, mb.latex, String.join("\n", java.util.Arrays.copyOfRange(lines, i, mb.end + 1)), false);
+                set(out, new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER), start);
+                i = mb.end;
             } else if ((m = MD_HEADING.matcher(l)).matches()) {
                 inline(out, m.group(1), then);
                 int level = l.indexOf(' ');
@@ -1099,8 +1117,8 @@ final class Ui {
     }
 
     /**
-     * A reply split at its tables and quotes, in order: {"text", Markdown}, {"table", its lines} and {"quote", its
-     * text without the "> "}. A table is a heading line, a
+     * A reply split at its tables, quotes and formulas, in order: {"text", Markdown}, {"table", its lines}, {"quote",
+     * its text without the "> "} and {"math", the LaTeX of $$…$$ or \[…\] on lines of their own}. A table is a heading line, a
      * |---|---| line under it, and rows; lines inside a fenced code block are never one.
      */
     static java.util.List<String[]> tableParts(String text) {
@@ -1111,6 +1129,13 @@ final class Ui {
         for (int i = 0; i < lines.length; i++) {
             String l = lines[i];
             if (l.trim().startsWith("```")) code = !code;
+            MathText.Block mb = code ? null : MathText.display(lines, i);
+            if (mb != null) { // a formula on lines of its own: a block, centred or scrolled sideways (issue #110)
+                textPart(parts, cur);
+                parts.add(new String[]{"math", mb.latex});
+                i = mb.end;
+                continue;
+            }
             if (!code && tableLine(l) && i + 1 < lines.length && tableLine(lines[i + 1])
                     && MD_TABLE_LINE.matcher(lines[i + 1]).matches()) {
                 int j = i + 1;
@@ -1236,6 +1261,70 @@ final class Ui {
         return out;
     }
 
+    /** Maths in a reply's text, for copying it as the LaTeX it was written in (see linkCopy). */
+    static final class MathSpan {
+        final String latex, source;
+
+        MathSpan(String latex, String source) {
+            this.latex = latex;
+            this.source = source;
+        }
+    }
+
+    /**
+     * LaTeX maths (issue #110) as text at the end of out, as maths is typeset: a serif face, single letters in
+     * italic, digits and operators upright, scripts without a Unicode character raised or lowered. Source is what
+     * a copy gives back. One line: inline maths, its rows (a matrix's) side by side.
+     */
+    static void math(android.text.SpannableStringBuilder out, String latex, String source, boolean oneLine) {
+        MathText.Result r = MathText.convert(latex);
+        int a = out.length();
+        out.append(oneLine ? r.text.replace('\n', ' ') : r.text);
+        if (out.length() == a) {
+            out.append(source); // nothing to show: as written rather than nothing at all
+            return;
+        }
+        int x = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        for (int[] run : r.runs) {
+            int s = a + run[1], e = a + run[2];
+            if (run[0] == MathText.ITALIC) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), s, e, x);
+            else if (run[0] == MathText.BOLD) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s, e, x);
+            else {
+                out.setSpan(run[0] == MathText.SUP ? new android.text.style.SuperscriptSpan()
+                        : new android.text.style.SubscriptSpan(), s, e, x);
+                out.setSpan(new android.text.style.RelativeSizeSpan(0.72f), s, e, x);
+            }
+        }
+        out.setSpan(new android.text.style.TypefaceSpan("serif"), a, out.length(), x);
+        out.setSpan(new MathSpan(latex, source), a, out.length(), x);
+    }
+
+    /**
+     * A formula on lines of its own (a "math" part of tableParts): centred, and scrolled sideways when it is wider
+     * than the screen rather than wrapped. Its text is given to "each" (a long press that copies the LaTeX).
+     */
+    static View mathBlock(Context c, String latex, java.util.function.Consumer<TextView> each) {
+        TextView tv = text(c, "", 17, TEXT);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        math(sb, latex, latex, false);
+        tv.setText(sb);
+        tv.setLineSpacing(0, 1.2f);
+        tv.setPadding(dp(c, 4), dp(c, 8), dp(c, 4), dp(c, 8));
+        if (each != null) each.accept(tv);
+        // (the frame fills the width, so a narrow formula sits in its middle; a matrix's rows stay left-aligned)
+        android.widget.FrameLayout box = new android.widget.FrameLayout(c);
+        box.addView(tv, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(c);
+        hs.setFillViewport(true);
+        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setHorizontalFadingEdgeEnabled(true); // more to the side shows as a fade, as a table's
+        hs.setFadingEdgeLength(dp(c, 24));
+        hs.addView(box, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return hs;
+    }
+
     private static boolean tableLine(String l) {
         String t = l.trim();
         return t.length() > 1 && t.startsWith("|") && t.endsWith("|");
@@ -1312,6 +1401,9 @@ final class Ui {
             } else if (m.group(8) != null) {
                 inline(out, m.group(8), then);
                 set(out, new android.text.style.StrikethroughSpan(), a);
+            } else if (m.group(11) != null || m.group(12) != null || m.group(13) != null) {
+                math(out, m.group(11) != null ? m.group(11) : m.group(12) != null ? m.group(12) : m.group(13),
+                        m.group(), true);
             } else {
                 inline(out, m.group(9) != null ? m.group(9) : m.group(10), then);
                 set(out, new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), a);
@@ -1353,12 +1445,20 @@ final class Ui {
     static String linkCopy(CharSequence shown, int start, int end) {
         if (!(shown instanceof android.text.Spanned)) return shown.subSequence(start, end).toString();
         android.text.Spanned s = (android.text.Spanned) shown;
-        LinkSpan[] links = s.getSpans(start, end, LinkSpan.class);
-        java.util.Arrays.sort(links, (x, y) -> s.getSpanStart(x) - s.getSpanStart(y));
+        java.util.List<Object> marks = new java.util.ArrayList<>(java.util.Arrays.asList(s.getSpans(start, end, LinkSpan.class)));
+        marks.addAll(java.util.Arrays.asList(s.getSpans(start, end, MathSpan.class)));
+        marks.sort((x, y) -> s.getSpanStart(x) - s.getSpanStart(y));
         StringBuilder b = new StringBuilder();
         int at = start;
-        for (LinkSpan l : links) {
-            int a = Math.max(start, s.getSpanStart(l)), z = Math.min(end, s.getSpanEnd(l));
+        for (Object o : marks) {
+            int a = Math.max(start, s.getSpanStart(o)), z = Math.min(end, s.getSpanEnd(o));
+            if (o instanceof MathSpan) { // maths copies as the LaTeX it was written in, when all of it is selected
+                if (a < at || s.getSpanStart(o) < start || s.getSpanEnd(o) > end) continue;
+                b.append(s, at, a).append(((MathSpan) o).source);
+                at = z;
+                continue;
+            }
+            LinkSpan l = (LinkSpan) o;
             String label = s.subSequence(s.getSpanStart(l), s.getSpanEnd(l)).toString();
             if (a < at || l.url.contains(label)) continue; // a bare address or email shows itself already
             b.append(s, at, z).append(" (").append(l.url).append(')');

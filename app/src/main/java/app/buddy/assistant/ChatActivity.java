@@ -3856,6 +3856,8 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                             copyOnLongPress(cell, part[1]);
                         }) : "quote".equals(part[0]) ? Ui.quoteBox(this, replyText(part[1]), part[1],
                                 () -> Toast.makeText(this, R.string.chat_copied, Toast.LENGTH_SHORT).show())
+                                // a formula: a long press copies its LaTeX (issue #110)
+                                : "math".equals(part[0]) ? Ui.mathBlock(this, part[1], f -> copyOnLongPress(f, part[1]))
                                 : replyText(part[1]);
                         LinearLayout.LayoutParams pp = "table".equals(part[0]) ? wrap() : full();
                         if (col.getChildCount() > 0) pp.topMargin = dp(this, 10);
