@@ -17,8 +17,18 @@ final class MathText {
     private MathText() {
     }
 
-    /** Kinds of runs (see Result.runs). */
-    static final int ITALIC = 1, BOLD = 2, SUP = 3, SUB = 4;
+    /**
+     * Kinds of runs (see Result.runs). A FRAC run is {FRAC, start, end, numStart, numEnd, denStart, denEnd}: a
+     * fraction written as (a)/(b) that a formula on lines of its own shows stacked (Ui.FractionSpan).
+     */
+    static final int ITALIC = 1, BOLD = 2, SUP = 3, SUB = 4, FRAC = 5;
+
+    /** A run moved by off: every index it holds (a FRAC run's parts too). */
+    static int[] shifted(int[] r, int off) {
+        int[] n = r.clone();
+        for (int k = 1; k < n.length; k++) n[k] += off;
+        return n;
+    }
 
     /** Maths as text, and its runs to style: {kind, start, end}, ends exclusive. */
     static final class Result {
@@ -181,7 +191,7 @@ final class MathText {
         void append(Out o) {
             int off = b.length();
             b.append(o.b);
-            for (int[] r : o.runs) runs.add(new int[]{r[0], r[1] + off, r[2] + off});
+            for (int[] r : o.runs) runs.add(shifted(r, off));
         }
 
         boolean onlyItalic() {
@@ -201,6 +211,10 @@ final class MathText {
             int n = b.length();
             for (int i = runs.size() - 1; i >= 0; i--) {
                 int[] r = runs.get(i);
+                if (r[0] == FRAC && r[2] > n) { // a fraction cut short can't be stacked
+                    runs.remove(i);
+                    continue;
+                }
                 r[1] = Math.min(r[1], n);
                 r[2] = Math.min(r[2], n);
                 if (r[2] <= r[1]) runs.remove(i);
@@ -220,6 +234,10 @@ final class MathText {
             for (int[] r : runs) {
                 int s = Math.max(0, r[1] - lead), e = Math.max(0, r[2] - lead);
                 if (e <= s) continue;
+                if (r[0] == FRAC) {
+                    if (r[1] >= lead) rs.add(shifted(r, -lead));
+                    continue;
+                }
                 int[] prev = rs.isEmpty() ? null : rs.get(rs.size() - 1);
                 if (prev != null && r[0] == ITALIC && prev[0] == ITALIC && prev[2] == s) prev[2] = e;
                 else rs.add(new int[]{r[0], s, e});
@@ -952,13 +970,19 @@ final class MathText {
                 char prev = o.b.charAt(o.b.length() - 1);
                 if (Character.isLetterOrDigit(prev) || prev == ')') o.b.append(' ');
             }
+            int start = o.b.length();
             if (wrapA) o.b.append('(');
+            int ns = o.b.length();
             o.append(num);
+            int ne = o.b.length();
             if (wrapA) o.b.append(')');
             o.b.append('/');
             if (wrapB) o.b.append('(');
+            int ds = o.b.length();
             o.append(den);
+            int de = o.b.length();
             if (wrapB) o.b.append(')');
+            if (!compact && ne > ns && de > ds) o.runs.add(new int[]{FRAC, start, o.b.length(), ns, ne, ds, de});
         }
 
         void sqrt(String index, Out a) {
@@ -1006,7 +1030,10 @@ final class MathText {
             }
             if (lastBase < 0) b.append(mark);
             o.b.append(b);
-            for (int[] r : a.runs) o.runs.add(new int[]{r[0], off + map[r[1]], off + map[r[2]]});
+            for (int[] r : a.runs) {
+                if (r[0] == FRAC) continue; // (in a script: never stacked)
+                o.runs.add(new int[]{r[0], off + map[r[1]], off + map[r[2]]});
+            }
         }
 
         /** \begin{name} … \end{name}: rows on lines of their own, cells side by side, brackets for a matrix. */

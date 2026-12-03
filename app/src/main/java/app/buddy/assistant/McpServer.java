@@ -504,9 +504,15 @@ final class McpServer {
                     try {
                         result = handler.callTool(name, args);
                     } catch (Exception e) {
+                        // (an exception without a message used to come out as "Error: null": say what it was)
+                        android.util.Log.w("Buddy", "tool " + name + " failed", e);
+                        String why = e instanceof InterruptedException
+                                ? name + " was cancelled: the connection to Buddy closed while it waited"
+                                : e.getMessage() != null && !e.getMessage().isEmpty() ? e.getMessage()
+                                : e.getClass().getSimpleName() + " in " + name + " (Buddy's log has the details)";
                         result = new JSONObject()
                                 .put("content", new JSONArray().put(new JSONObject()
-                                        .put("type", "text").put("text", Untrusted.defuse("Error: " + e.getMessage()))))
+                                        .put("type", "text").put("text", Untrusted.defuse("Error: " + why))))
                                 .put("isError", true);
                     }
                     return res.put("result", result);

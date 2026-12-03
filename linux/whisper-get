@@ -15,9 +15,19 @@ fetch() { # url sha256 target
   if [ -e "$3" ] && [ "$(cat "$3.sha" 2>/dev/null)" != "$2" ]; then rm -f "$3"; fi
   echo "$2" > "$3.sha"
   # (-sS: errors only, no progress numbers that a check for "416" could match)
-  curl -sSfL --retry 3 --retry-delay 2 -C - -o "$3" "$1" 2>"$D/tmp/curl.err" \
-    || { [ -s "$3" ] && grep -q "error: 416" "$D/tmp/curl.err"; } \
-    || { echo "Download failed: $(tail -c 300 "$D/tmp/curl.err")"; return 1; }
+  # A connection that drops or stalls part way (curl 18, 28, 56…; a stall is under 1 KB/s for a minute) goes on from
+  # where it stopped, up to 6 times: a model is gigabytes, and one dropped connection lost it all (a Pixel 9a, 2.2 of
+  # 2.6 GB). Any other error (404, a refused address) ends it at once.
+  tries=0
+  until curl -sSfL --retry 3 --retry-delay 2 --speed-limit 1024 --speed-time 60 -C - -o "$3" "$1" 2>"$D/tmp/curl.err" \
+      || { [ -s "$3" ] && grep -q "error: 416" "$D/tmp/curl.err"; }; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 6 ] || ! grep -qE "curl: \((18|28|35|52|55|56|92)\)" "$D/tmp/curl.err"; then
+      echo "Download failed: $(tail -c 300 "$D/tmp/curl.err")"
+      return 1
+    fi
+    sleep $((tries * 3))
+  done
   if ! echo "$2  $3" | sha256sum -c - >/dev/null 2>&1; then
     rm -f "$3" "$3.sha"
     echo "The download didn't match its checksum. Try again."

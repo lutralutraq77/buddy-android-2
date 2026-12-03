@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Models on this phone, on a phone without Snapdragon (CPU only): what to expect. -->
+    <string name="onphone_cpu_slow">On the CPU, a chat\'s first answer can take several minutes: the model first reads the agent\'s long instructions. Later answers in the same chat are much quicker. Pick the smallest model for a start.</string>
+    <!-- Shown under that when Android's battery saver is on. -->
+    <string name="onphone_power_save">Battery saver is on: it slows the CPU down, and the model with it. Turn it off while you use a model on this phone.</string>
+</resources>

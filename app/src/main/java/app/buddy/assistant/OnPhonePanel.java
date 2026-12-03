@@ -80,6 +80,10 @@ final class OnPhonePanel {
         String ran = OnPhone.ranOn(a);
         String info = !sd ? a.getString(R.string.onphone_not_snapdragon) : a.getString(R.string.onphone_runs_on_info);
         if (!ran.isEmpty()) info += " " + a.getString(R.string.onphone_ran_on, label(ran));
+        if (!sd) info += "\n\n" + a.getString(R.string.onphone_cpu_slow);
+        android.os.PowerManager pm = a.getSystemService(android.os.PowerManager.class);
+        if (pm != null && pm.isPowerSaveMode() && (!sd || "cpu".equals(OnPhone.device(a))))
+            info += "\n\n" + a.getString(R.string.onphone_power_save);
         TextView ri = text(a, info, 12, MUTED);
         ri.setPaddingRelative(dp(a, 4), dp(a, 8), dp(a, 4), 0);
         body.addView(ri, full());

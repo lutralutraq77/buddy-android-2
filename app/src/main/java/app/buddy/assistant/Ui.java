@@ -1277,6 +1277,12 @@ final class Ui {
      * a copy gives back. One line: inline maths, its rows (a matrix's) side by side.
      */
     static void math(android.text.SpannableStringBuilder out, String latex, String source, boolean oneLine) {
+        math(out, latex, source, oneLine, false);
+    }
+
+    /** stacked: fractions drawn as numerator over denominator (a formula on lines of its own), not as a/b. */
+    static void math(android.text.SpannableStringBuilder out, String latex, String source, boolean oneLine,
+            boolean stacked) {
         MathText.Result r = MathText.convert(latex);
         int a = out.length();
         out.append(oneLine ? r.text.replace('\n', ' ') : r.text);
@@ -1287,6 +1293,7 @@ final class Ui {
         int x = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
         for (int[] run : r.runs) {
             int s = a + run[1], e = a + run[2];
+            if (run[0] == MathText.FRAC) continue; // (below)
             if (run[0] == MathText.ITALIC) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), s, e, x);
             else if (run[0] == MathText.BOLD) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s, e, x);
             else {
@@ -1297,6 +1304,91 @@ final class Ui {
         }
         out.setSpan(new android.text.style.TypefaceSpan("serif"), a, out.length(), x);
         out.setSpan(new MathSpan(latex, source), a, out.length(), x);
+        if (!stacked || oneLine) return;
+        // the outermost fractions stacked (one inside another stays a/b in its part); last, so their parts carry the
+        // styles above
+        int coveredTo = -1;
+        for (int[] run : r.runs) { // (in order of start; an outer one before what's inside it)
+            if (run[0] != MathText.FRAC || run.length < 7 || run[1] < coveredTo) continue;
+            CharSequence num = out.subSequence(a + run[3], a + run[4]), den = out.subSequence(a + run[5], a + run[6]);
+            if (num.toString().indexOf('\n') >= 0 || den.toString().indexOf('\n') >= 0) continue;
+            out.setSpan(new FractionSpan(num, den), a + run[1], a + run[2], x);
+            coveredTo = run[2];
+        }
+    }
+
+    /** A fraction drawn stacked: its numerator over a bar over its denominator, a little smaller, centred. */
+    static final class FractionSpan extends android.text.style.ReplacementSpan {
+        private final CharSequence num, den;
+        private android.text.Layout top, bottom;
+        private float width, size = -1;
+
+        FractionSpan(CharSequence num, CharSequence den) {
+            this.num = num;
+            this.den = den;
+        }
+
+        private android.text.Layout layout(CharSequence t, android.text.TextPaint tp) {
+            int w = (int) Math.ceil(android.text.Layout.getDesiredWidth(t, tp)) + 1;
+            return android.text.StaticLayout.Builder.obtain(t, 0, t.length(), tp, w).setIncludePad(false).build();
+        }
+
+        private void measure(android.graphics.Paint paint) {
+            if (size == paint.getTextSize() && top != null) return;
+            size = paint.getTextSize();
+            android.text.TextPaint tp = new android.text.TextPaint(paint);
+            tp.setTextSize(size * 0.88f);
+            top = layout(num, tp);
+            bottom = layout(den, tp);
+            width = Math.max(top.getWidth(), bottom.getWidth()) + size * 0.3f;
+        }
+
+        /** The bar's height above the baseline (about the middle of a lower-case letter), and the gaps around it. */
+        private float axis() {
+            return size * 0.3f;
+        }
+
+        private float gap() {
+            return size * 0.12f;
+        }
+
+        @Override
+        public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
+                android.graphics.Paint.FontMetricsInt fm) {
+            measure(paint);
+            if (fm != null) {
+                android.graphics.Paint.FontMetricsInt own = paint.getFontMetricsInt();
+                int ascent = (int) Math.floor(-axis() - gap() - top.getHeight());
+                int descent = (int) Math.ceil(-axis() + gap() + bottom.getHeight());
+                fm.ascent = Math.min(own.ascent, ascent);
+                fm.top = Math.min(own.top, fm.ascent);
+                fm.descent = Math.max(own.descent, descent);
+                fm.bottom = Math.max(own.bottom, fm.descent);
+                fm.leading = own.leading;
+            }
+            return Math.round(width);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end, float x, int lineTop,
+                int y, int lineBottom, android.graphics.Paint paint) {
+            measure(paint);
+            top.getPaint().setColor(paint.getColor());
+            bottom.getPaint().setColor(paint.getColor());
+            float bar = y - axis();
+            canvas.save();
+            canvas.translate(x + (width - top.getWidth()) / 2f, bar - gap() - top.getHeight());
+            top.draw(canvas);
+            canvas.restore();
+            canvas.save();
+            canvas.translate(x + (width - bottom.getWidth()) / 2f, bar + gap());
+            bottom.draw(canvas);
+            canvas.restore();
+            android.graphics.Paint line = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            line.setColor(paint.getColor());
+            line.setStrokeWidth(Math.max(1f, size / 16f));
+            canvas.drawLine(x + size * 0.08f, bar, x + width - size * 0.08f, bar, line);
+        }
     }
 
     /**
@@ -1306,7 +1398,7 @@ final class Ui {
     static View mathBlock(Context c, String latex, java.util.function.Consumer<TextView> each) {
         TextView tv = text(c, "", 17, TEXT);
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-        math(sb, latex, latex, false);
+        math(sb, latex, latex, false, true);
         tv.setText(sb);
         tv.setLineSpacing(0, 1.2f);
         tv.setPadding(dp(c, 4), dp(c, 8), dp(c, 4), dp(c, 8));
