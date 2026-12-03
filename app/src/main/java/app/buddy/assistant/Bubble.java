@@ -3653,14 +3653,16 @@ final class Bubble implements ChatHub.Listener {
                     col.setOrientation(LinearLayout.VERTICAL);
                     for (String[] part : parts) {
                         boolean table = "table".equals(part[0]);
-                        boolean quote = "quote".equals(part[0]);
+                        boolean quote = "quote".equals(part[0]), math = "math".equals(part[0]);
                         View pv = table ? Ui.tableView(svc, part[1], this::collapse, cell -> {
                             Ui.linkifyForService(cell, this::collapse);
                             copyOnLongPress(cell, text);
                         }) : quote ? Ui.quoteBox(svc, replyText(part[1]), part[1], () -> android.widget.Toast
                                 .makeText(svc, R.string.chat_copied, android.widget.Toast.LENGTH_SHORT).show())
+                                // a formula: a long press copies its LaTeX (issue #110)
+                                : math ? Ui.mathBlock(svc, part[1], f -> copyOnLongPress(f, part[1]))
                                 : replyText(part[1]);
-                        if (!table) copyOnLongPress(quote ? ((android.view.ViewGroup) pv).getChildAt(0) : pv, text); // every part copies the whole reply, as one without tables does
+                        if (!table && !math) copyOnLongPress(quote ? ((android.view.ViewGroup) pv).getChildAt(0) : pv, text); // every part copies the whole reply, as one without tables does
                         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(table
                                 ? LinearLayout.LayoutParams.WRAP_CONTENT : LinearLayout.LayoutParams.MATCH_PARENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT);
