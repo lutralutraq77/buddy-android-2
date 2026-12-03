@@ -211,12 +211,47 @@ final class Bubble implements ChatHub.Listener {
         }
     }
 
+    /** The collapsed bubble's parts whose size depends on its style (see sizeFace). */
+    private FrameLayout bubbleFrame, faceBox;
+    private LinearLayout faceColumn;
+
+    /** The small orange dot instead of the face (Settings → Appearance → Bubble). */
+    private boolean dot() {
+        return "dot".equals(Prefs.bubbleStyle(svc));
+    }
+
+    /** GNOME's orange: the dot keeps it whatever the accent, so it reads as Buddy's at a glance. */
+    private static final int DOT = 0xFFFF7800, DOT_PAUSED = 0xFFB0A89E;
+    private static final android.view.ViewOutlineProvider ROUND = new android.view.ViewOutlineProvider() {
+        @Override
+        public void getOutline(View v, android.graphics.Outline o) {
+            o.setOval(0, 0, v.getWidth(), v.getHeight());
+        }
+    };
+
+    /**
+     * Sizes the collapsed bubble for its style. The dot is 14dp to see, but its touch area stays about 40dp: still
+     * easy to tap and drag, while covering far less of the app under it than the 82dp face.
+     */
+    private void sizeFace() {
+        boolean d = dot();
+        int faceDp = d ? 14 : 60, ringDp = d ? 26 : 74, pad = d ? 7 : 4;
+        bubbleFrame.setPaddingRelative(dp(pad), dp(pad), dp(pad), dp(pad));
+        ring.setLayoutParams(new FrameLayout.LayoutParams(dp(ringDp), dp(ringDp), Gravity.CENTER));
+        face.setLayoutParams(new FrameLayout.LayoutParams(dp(faceDp), dp(faceDp), Gravity.CENTER));
+        holdRing.setLayoutParams(new FrameLayout.LayoutParams(dp(ringDp), dp(ringDp), Gravity.CENTER));
+        faceBox.setLayoutParams(new LinearLayout.LayoutParams(dp(ringDp), dp(ringDp)));
+        face.setElevation(dp(d ? 2 : 5));
+        int b = d ? 8 : 14;
+        badge.setLayoutParams(new FrameLayout.LayoutParams(dp(b), dp(b), Gravity.TOP | Gravity.END));
+    }
+
     private void buildCollapsed() {
         collapsed = new LinearLayout(svc);
         collapsed.setOrientation(LinearLayout.HORIZONTAL);
         collapsed.setGravity(Gravity.CENTER_VERTICAL);
 
-        FrameLayout bubbleFrame = new FrameLayout(svc);
+        bubbleFrame = new FrameLayout(svc);
         face = new ImageView(svc);
         face.setScaleType(ImageView.ScaleType.FIT_CENTER);
         face.setBackground(null);
@@ -227,7 +262,7 @@ final class Bubble implements ChatHub.Listener {
         bubbleFrame.setPaddingRelative(dp(4), dp(4), dp(4), dp(4));
         bubbleFrame.setClipToPadding(false);
         bubbleFrame.setClipChildren(false);
-        FrameLayout faceBox = new FrameLayout(svc);
+        faceBox = new FrameLayout(svc);
         faceBox.setClipChildren(false);
         ring = new RingView(svc);
         ring.setVisibility(View.GONE);
@@ -250,13 +285,13 @@ final class Bubble implements ChatHub.Listener {
                         android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK, svc.getString(R.string.bubble_show_actions)));
             }
         });
-        LinearLayout column = new LinearLayout(svc);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.setClipChildren(false);
-        column.addView(faceBox, new LinearLayout.LayoutParams(dp(74), dp(74)));
+        faceColumn = new LinearLayout(svc);
+        faceColumn.setOrientation(LinearLayout.VERTICAL);
+        faceColumn.setGravity(Gravity.CENTER_HORIZONTAL);
+        faceColumn.setClipChildren(false);
+        faceColumn.addView(faceBox, new LinearLayout.LayoutParams(dp(74), dp(74)));
         // Stop, Add instruction, Stop voice… are in the hold menu (RadialMenu), not chips under the bubble
-        bubbleFrame.addView(column);
+        bubbleFrame.addView(faceColumn);
 
         badge = new TextView(svc);
         badge.setBackground(circle(0xFF34C17B, 0xFFFFF8F1, 2));
@@ -264,6 +299,8 @@ final class Bubble implements ChatHub.Listener {
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(dp(14), dp(14), Gravity.TOP | Gravity.END);
         bubbleFrame.addView(badge, blp);
         collapsed.addView(bubbleFrame);
+        sizeFace();
+        showFace(R.drawable.bubble_face); // (again, now that it knows its style)
 
         pill = new TextView(svc);
         pill.setTextColor(Ui.TEXT);
@@ -787,8 +824,10 @@ final class Bubble implements ChatHub.Listener {
         // Anchor to the nearest edge so the status pill grows toward the middle of the screen.
         lp.gravity = Gravity.TOP | (right ? Gravity.END : Gravity.START);
         collapsed.setLayoutDirection(right ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        lp.x = dp(6);
-        lp.y = Math.max(dp(40), Math.min(pos[1], screen.height() - dp(120)));
+        lp.x = dp(dot() ? 2 : 6);
+        // never dragged: top right, just under the status bar, where it covers least of an app
+        int y = pos[1] >= 0 ? pos[1] : usable().top + dp(dot() ? 4 : 40);
+        lp.y = Math.max(dot() ? usable().top : dp(40), Math.min(y, screen.height() - dp(120)));
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | (passThrough ? WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : 0);
@@ -3460,6 +3499,15 @@ final class Bubble implements ChatHub.Listener {
     /** Shows the drawing for this state, or the user's picture (issue #10) in every state, with its own shadow. */
     private void showFace(int res) {
         faceRes = res;
+        if (dot()) { // the dot: orange, a thin light rim so it shows on orange and dark screens alike; grey when paused
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(res == R.drawable.bubble_face_paused ? DOT_PAUSED : DOT);
+            d.setStroke(Math.max(1, dp(1)), 0xE6FFFFFF);
+            face.setImageDrawable(d);
+            if (face.getOutlineProvider() != ROUND) face.setOutlineProvider(ROUND); // (its shadow: round, not the face's)
+            return;
+        }
         android.graphics.drawable.Drawable own = Face.bubble(svc);
         if (own == null) face.setImageResource(res);
         else if (face.getDrawable() != own) {
@@ -3482,7 +3530,15 @@ final class Bubble implements ChatHub.Listener {
 
     /** Buddy's look changed in Settings: the new face now, and in the chat panel's replies. */
     void applyFace() {
+        sizeFace();
         showFace(faceRes);
+        if (!expanded) {
+            applyCollapsedParams();
+            try {
+                wm.updateViewLayout(root, lp);
+            } catch (Exception ignored) {
+            }
+        }
         replayFace(); // (a new picture, or how it plays: from its start)
         if (!expanded && !showingList) renderCurrent();
     }

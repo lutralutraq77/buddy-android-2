@@ -219,8 +219,18 @@ final class Prefs {
         sp(c).edit().putLong("a11y_restored_at", at).apply();
     }
 
+    /** Where the bubble sits: {side (0 left, else right), y in px}; y is -1 until the user drags it (top right). */
     static int[] bubblePos(Context c) {
-        return new int[]{sp(c).getInt("bx", -1), sp(c).getInt("by", 400)};
+        return new int[]{sp(c).getInt("bx", -1), sp(c).getInt("by", -1)};
+    }
+
+    /** The bubble's look: "dot", a small orange dot (default), or "face", Buddy's drawn face (or the user's picture). */
+    static String bubbleStyle(Context c) {
+        return sp(c).getString("bubble_style", "dot");
+    }
+
+    static void setBubbleStyle(Context c, String style) {
+        sp(c).edit().putString("bubble_style", style).apply();
     }
 
     /** Agents installed in Buddy's Linux from the last helper ping ("claude,codex", "none"), or null if never answered. */

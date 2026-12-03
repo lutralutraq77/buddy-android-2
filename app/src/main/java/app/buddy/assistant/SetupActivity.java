@@ -461,6 +461,16 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         ap.addView(sn, topGap(8));
         // Buddy's look: the drawn face, or a picture the user picks (issue #10)
         boolean own = Face.picture(this) != null;
+        // the bubble: a small orange dot (default, out of the way) or Buddy's face
+        ap.addView(fieldLabel(getString(R.string.setup_bubble_style), null), topGap(18));
+        ap.addView(segmented(this, new String[][]{{"dot", getString(R.string.setup_bubble_dot)},
+                {"face", getString(R.string.setup_bubble_face)}}, Prefs.bubbleStyle(this), false, v -> {
+            Prefs.setBubbleStyle(this, v);
+            faceChanged();
+        }), topGap(8));
+        if ("dot".equals(Prefs.bubbleStyle(this))) {
+            ap.addView(text(this, getString(R.string.setup_bubble_dot_note), 13, MUTED), topGap(8));
+        }
         ap.addView(fieldLabel(getString(R.string.setup_face), null), topGap(18));
         LinearLayout fr = row(this);
         fr.setGravity(Gravity.CENTER_VERTICAL);
