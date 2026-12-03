@@ -22,24 +22,18 @@ import static app.buddy.assistant.Ui.*;
 public class SkillsActivity extends Screen {
     private static final int PICK = 41;
     private LinearLayout body;
+    /** Skills deleted with an Undo toast still showing (their folders): hidden here, deleted when the toast goes. */
+    private final java.util.Set<String> deleting = new java.util.HashSet<>();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        TextView t = title(this, getString(R.string.skills_title), 18);
-        t.setPaddingRelative(dp(this, 6), 0, 0, 0);
-        top.addView(t, weight1());
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, getString(R.string.skills_title), this::finish);
+        root.addView(bar, full());
         ScrollView sv = new ScrollView(this);
+        bar.follow(sv);
         body = column(this);
         body.setPaddingRelative(dp(this, 20), dp(this, 4), dp(this, 20), dp(this, 32));
         sv.addView(body);
@@ -65,6 +59,8 @@ public class SkillsActivity extends Screen {
             return;
         }
         List<Skills.Skill> all = Skills.all(this);
+        for (java.util.Iterator<Skills.Skill> it = all.iterator(); it.hasNext(); )
+            if (deleting.contains(it.next().dir.getPath())) it.remove();
         if (all.isEmpty()) body.addView(text(this, getString(R.string.skills_none), 15, TEXT), gap(18));
         for (int i = 0; i < all.size(); i++) body.addView(skillRow(all.get(i)), gap(i == 0 ? 14 : 4));
         LinearLayout btns = row(this);
@@ -116,12 +112,21 @@ public class SkillsActivity extends Screen {
         lp.topMargin = dp(this, 14);
         c.addView(del, lp);
         Dialog d = bottomSheet(this, protect(c));
-        del.setOnClickListener(v -> confirmSheet(this, getString(R.string.skills_delete_title, s.name),
-                getString(R.string.skills_delete_text), getString(R.string.skills_delete), true, () -> {
-                    Skills.delete(s);
-                    d.dismiss();
-                    render();
-                }));
+        del.setOnClickListener(v -> { // hidden at once, with Undo; its folder goes when the toast does
+            d.dismiss();
+            final String key = s.dir.getPath();
+            final java.io.File md = new java.io.File(s.dir, "SKILL.md");
+            final long stamp = md.lastModified();
+            deleting.add(key);
+            render();
+            undoToast(this, getString(R.string.headerbar_skill_deleted), () -> {
+                deleting.remove(key);
+                if (!isDestroyed()) render();
+            }, () -> {
+                deleting.remove(key);
+                if (md.lastModified() == stamp) Skills.delete(s); // (not one written again under its name meanwhile)
+            });
+        });
         d.show();
     }
 

@@ -62,18 +62,10 @@ public class RulesActivity extends Screen {
         }
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
-        LinearLayout top = row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.perms_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        TextView t = title(this, getString(draft == null ? R.string.rules_title : isNew ? R.string.rules_new : R.string.rules_edit), 18);
-        t.setPaddingRelative(dp(this, 6), 0, 0, 0);
-        top.addView(t, weight1());
-        root.addView(top, full());
+        HeaderBar bar = headerBar(this, getString(draft == null ? R.string.rules_title : isNew ? R.string.rules_new : R.string.rules_edit), this::finish);
+        root.addView(bar, full());
         ScrollView sv = new ScrollView(this);
+        bar.follow(sv);
         body = column(this);
         body.setPaddingRelative(dp(this, 20), dp(this, 4), dp(this, 20), dp(this, 32));
         sv.addView(body);
@@ -358,11 +350,32 @@ public class RulesActivity extends Screen {
             Button del = button(this, getString(R.string.rules_delete), false);
             del.setTextColor(ERR);
             del.setBackground(rounded(this, ERR_SOFT, 12));
-            del.setOnClickListener(v -> confirmSheet(this, getString(R.string.rules_delete_title), null,
-                    getString(R.string.rules_delete), true, () -> {
+            del.setOnClickListener(v -> {
+                final Screen list = under();
+                if (!(list instanceof RulesActivity)) { // (no list under it to offer Undo on: asked first, as before)
+                    confirmSheet(this, getString(R.string.rules_delete_title), null, getString(R.string.rules_delete), true, () -> {
                         Rules.remove(this, draft.id);
                         finish();
-                    }));
+                    });
+                    return;
+                }
+                // gone at once, and the list it goes back to offers Undo: the rule goes back where it was
+                final List<Rules.Rule> before = Rules.all(this);
+                int at = -1;
+                for (int i = 0; i < before.size(); i++) if (before.get(i).id.equals(draft.id)) at = i;
+                final int index = at;
+                final Rules.Rule saved = at < 0 ? null : before.get(at);
+                Rules.remove(this, draft.id);
+                finish();
+                if (saved == null) return;
+                undoToast(list, getString(R.string.headerbar_rule_deleted), () -> {
+                    if (Rules.find(list, saved.id) != null) return;
+                    List<Rules.Rule> now = Rules.all(list);
+                    now.add(Math.min(index, now.size()), saved);
+                    Rules.save(list, now);
+                    if (!list.isDestroyed()) ((RulesActivity) list).renderList();
+                }, null);
+            });
             btns.addView(del, new LinearLayout.LayoutParams(0, dp(this, 48), 1));
         }
         Button save = button(this, getString(R.string.rules_save), true);

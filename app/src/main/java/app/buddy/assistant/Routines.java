@@ -73,6 +73,14 @@ final class Routines {
         store(c, list);
     }
 
+    /** Puts a deleted routine back at its place in the list (the Undo of a delete); not if one has its name again. */
+    static synchronized void restore(Context c, JSONObject r, int at) {
+        if (find(c, r.optString("name")) != null) return;
+        List<JSONObject> list = all(c);
+        list.add(Math.max(0, Math.min(at, list.size())), r);
+        store(c, list);
+    }
+
     /** After a run: when, and how it went (0: done, else the step it stopped at). */
     static synchronized void ran(Context c, String name, int stoppedAt) {
         List<JSONObject> list = all(c);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A toast's button: puts back what was just deleted, archived or cancelled. -->
+    <string name="headerbar_undo">Undo</string>
+    <!-- Toasts after a change that the toast's Undo can take back. -->
+    <string name="headerbar_chat_deleted">Chat deleted</string>
+    <string name="headerbar_rule_deleted">Rule deleted</string>
+    <string name="headerbar_routine_deleted">Routine deleted</string>
+    <string name="headerbar_skill_deleted">Skill deleted</string>
+    <string name="headerbar_later_cancelled">Scheduled message cancelled</string>
+</resources>

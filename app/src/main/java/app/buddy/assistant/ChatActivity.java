@@ -97,7 +97,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         LinearLayout top = row(this);
         top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4));
         ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.chat_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
+        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 48), dp(this, 48))); // as the header bars' Back
         back.setOnClickListener(v -> finish());
         top.addView(back);
         LinearLayout titles = column(this);

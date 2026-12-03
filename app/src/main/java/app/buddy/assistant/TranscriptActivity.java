@@ -38,24 +38,14 @@ public class TranscriptActivity extends Screen implements ChatHub.MonitorListene
         LinearLayout root = column(this);
         root.setBackgroundColor(BG);
 
-        LinearLayout top = row(this);
-        top.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 16), dp(this, 4));
-        ImageButton back = iconButton(this, R.drawable.ms_arrow_back, getString(R.string.chat_back));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
-        back.setOnClickListener(v -> finish());
-        top.addView(back);
-        LinearLayout titles = column(this);
-        titles.setPaddingRelative(dp(this, 4), 0, 0, 0);
-        titles.addView(single(title(this, title, 16)));
-        titles.addView(single(monoText(this, Account.cliOf(agent)
-                + (cwd != null && !cwd.isEmpty() ? " · " + cwd : ""), 12, MUTED)));
-        top.addView(titles, weight1());
-        root.addView(top, full());
-        View line = new View(this);
-        line.setBackgroundColor(LINE);
-        root.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1)));
+        HeaderBar bar = headerBar(this, title, this::finish);
+        bar.back.setContentDescription(getString(R.string.chat_back));
+        bar.setSubtitle(Account.cliOf(agent) + (cwd != null && !cwd.isEmpty() ? " · " + cwd : ""));
+        bar.subtitle.setTypeface(mono(this, 400));
+        root.addView(bar, full());
 
         scroll = new ScrollView(this);
+        bar.follow(scroll);
         messages = column(this);
         messages.setPaddingRelative(dp(this, 16), dp(this, 8), dp(this, 16), dp(this, 12));
         messages.addView(note(getString(R.string.transcript_loading)), full());
