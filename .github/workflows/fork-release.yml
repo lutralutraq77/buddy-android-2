@@ -94,9 +94,10 @@ jobs:
           apk=$(find app/build/outputs/apk/fdroid/release -name '*.apk' | head -1)
           "$apksigner" verify --print-certs "$apk" > certs.txt
           cat certs.txt
-          signers=$(grep -c '^Signer #[0-9]* certificate SHA-256' certs.txt)
-          got=$(grep '^Signer #1 certificate SHA-256 digest:' certs.txt | awk '{print $NF}')
-          if [ "$signers" != 1 ] || [ "$got" != "$FORK_CERT_SHA256" ]; then
+          # apksigner versions word it "Signer #1 certificate SHA-256 digest: …" or "V2 Signer: certificate SHA-256
+          # digest: …" (a line per scheme): every certificate it lists must be the fork's, and there must be one
+          got=$(grep -E 'certificate SHA-256 digest:' certs.txt | awk '{print $NF}' | sort -u)
+          if [ -z "$got" ] || [ "$(printf '%s\n' "$got" | wc -l)" != 1 ] || [ "$got" != "$FORK_CERT_SHA256" ]; then
             echo "::error::The APK isn't signed with the fork's key (got $got). Check the BUDDY_KEYSTORE_BASE64 secret."
             exit 1
           fi
