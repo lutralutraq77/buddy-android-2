@@ -854,7 +854,7 @@ public class FilesActivity extends Screen {
     private void nameSheet(String heading, String name, boolean file, String action, final java.util.function.Consumer<String> then) {
         LinearLayout c = column(this);
         c.addView(title(this, heading, 18));
-        final EditText field = new EditText(this);
+        final EditText field = Ui.caret(new android.widget.EditText(this));
         field.setText(name);
         field.setHint(R.string.files_name_hint);
         field.setHintTextColor(MUTED);

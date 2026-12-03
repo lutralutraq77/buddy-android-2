@@ -116,7 +116,7 @@ public class McpServersActivity extends Screen {
     }
 
     private EditText field(String hint, boolean secret) {
-        EditText et = new EditText(this);
+        EditText et = Ui.caret(new android.widget.EditText(this));
         et.setHint(hint);
         et.setHintTextColor(MUTED);
         et.setTextColor(TEXT);
@@ -254,7 +254,7 @@ public class McpServersActivity extends Screen {
         LinearLayout c = column(this);
         c.addView(title(this, getString(R.string.mcp_import), 18));
         c.addView(text(this, getString(R.string.mcp_import_info), 13, MUTED), gap(6));
-        final EditText box = new EditText(this);
+        final EditText box = Ui.caret(new android.widget.EditText(this));
         box.setHint("{\"mcpServers\": {\"name\": {\"url\": \"https://…\"}}}");
         box.setHintTextColor(MUTED);
         box.setTextColor(TEXT);

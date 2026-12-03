@@ -65,7 +65,7 @@ final class CodexDictation {
         partial = "";
         l.onPartial("");
         // Buddy records from now on (the WebView can't open the mic on some phones); ChatGPT hears it all once connected
-        final Voice.EndOfSpeech eos = new Voice.EndOfSpeech();
+        final Voice.EndOfSpeech eos = new Voice.EndOfSpeech(c);
         MicServer.levels = v -> main.post(() -> {
             if (listener != l || finishing) return;
             l.onLevel(v);

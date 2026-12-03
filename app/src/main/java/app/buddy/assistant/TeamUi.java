@@ -775,7 +775,7 @@ final class TeamUi {
     private static void rename(final Activity a, final Team.Member m, final Team t, final Runnable render) {
         LinearLayout c = column(a);
         c.addView(title(a, a.getString(R.string.team_name), 18));
-        final EditText field = new EditText(a);
+        final EditText field = Ui.caret(new android.widget.EditText(a));
         field.setText(m.name);
         field.setSelection(field.length());
         field.setTextColor(TEXT);

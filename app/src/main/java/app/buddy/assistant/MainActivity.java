@@ -500,7 +500,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
     private void renameSheet(Sessions.Session ses) {
         LinearLayout c = column(this);
         c.addView(title(this, getString(R.string.chat_rename_title), 18));
-        android.widget.EditText name = new android.widget.EditText(this);
+        android.widget.EditText name = Ui.caret(new android.widget.EditText(this));
         name.setText(ses.title);
         name.setSelectAllOnFocus(true);
         name.setHint(R.string.chat_rename_hint);

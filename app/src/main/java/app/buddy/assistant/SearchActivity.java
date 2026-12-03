@@ -43,7 +43,7 @@ public class SearchActivity extends Screen {
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
         back.setOnClickListener(v -> finish());
         top.addView(back);
-        field = new EditText(this);
+        field = Ui.caret(new android.widget.EditText(this));
         field.setHint(R.string.search_hint);
         field.setHintTextColor(MUTED);
         field.setTextColor(TEXT);

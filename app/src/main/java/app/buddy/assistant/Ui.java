@@ -120,6 +120,26 @@ final class Ui {
         return t;
     }
 
+    /**
+     * The text cursor, selection handles and highlight in Buddy's colours (#117). The window's theme is the system's,
+     * so its cursor follows the system's light or dark mode, not Buddy's: dark on dark when they differ.
+     */
+    static <T extends android.widget.TextView> T caret(T t) {
+        Context c = t.getContext();
+        GradientDrawable bar = new GradientDrawable();
+        bar.setColor(ACCENT_TEXT);
+        bar.setSize(dp(c, 2), dp(c, 20));
+        t.setTextCursorDrawable(bar);
+        t.setHighlightColor(ACCENT_SOFT | 0x30000000);
+        android.graphics.BlendModeColorFilter tint =
+                new android.graphics.BlendModeColorFilter(ACCENT_TEXT, android.graphics.BlendMode.SRC_IN);
+        for (android.graphics.drawable.Drawable d : new android.graphics.drawable.Drawable[]{
+                t.getTextSelectHandle(), t.getTextSelectHandleLeft(), t.getTextSelectHandleRight()}) {
+            if (d != null) d.mutate().setColorFilter(tint);
+        }
+        return t;
+    }
+
     static GradientDrawable rounded(Context c, int color, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -775,7 +795,7 @@ final class Ui {
      * don't contain what's typed hide, and a heading hides with the last of its rows. Entries may be added after.
      */
     static android.widget.EditText listFilter(Context c, String hint, java.util.List<Object[]> rows) {
-        final android.widget.EditText et = new android.widget.EditText(c);
+        final android.widget.EditText et = Ui.caret(new android.widget.EditText(c));
         et.setHint(hint);
         et.setHintTextColor(MUTED);
         et.setTextColor(TEXT);
@@ -862,7 +882,7 @@ final class Ui {
         }
         LinearLayout other = row(a);
         other.setPaddingRelative(0, dp(a, 10), 0, 0);
-        final android.widget.EditText et = new android.widget.EditText(a);
+        final android.widget.EditText et = Ui.caret(new android.widget.EditText(a));
         et.setHint(a.getString(R.string.chat_model_other_hint, Models.example(backend)));
         et.setHintTextColor(MUTED);
         et.setTextColor(TEXT);

@@ -20,14 +20,21 @@ public final class AssistActivity extends Activity {
             finish();
             return;
         }
+        // a car's or headphones' voice button (#119): pressed on purpose, often with the phone locked in a pocket or
+        // a holder, and the user wants to talk through that headset's microphone
+        String action = getIntent() == null ? null : getIntent().getAction();
+        boolean handsFree = Intent.ACTION_VOICE_COMMAND.equals(action)
+                || android.speech.RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE.equals(action);
         // the user's choice (issue #80): not from the lock screen or standby, where power is held by accident
         android.app.KeyguardManager lock = getSystemService(android.app.KeyguardManager.class);
         android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
         // (a dark screen too: with no lock set, or in the minutes before the lock comes on, the keyguard says "unlocked")
-        if (Prefs.assistUnlockedOnly(this) && ((lock != null && lock.isKeyguardLocked()) || (pm != null && !pm.isInteractive()))) {
+        if (!handsFree && Prefs.assistUnlockedOnly(this)
+                && ((lock != null && lock.isKeyguardLocked()) || (pm != null && !pm.isInteractive()))) {
             finish();
             return;
         }
+        if (handsFree) HandsFree.start(this);
         BuddyService svc = BuddyService.get();
         Bubble bubble = svc == null ? null : svc.bubble();
         if (bubble != null) bubble.assist(); // hidden or not: assist() opens the chat when it is

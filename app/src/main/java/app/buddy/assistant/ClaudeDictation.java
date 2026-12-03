@@ -46,7 +46,7 @@ final class ClaudeDictation {
         lastText = "";
         l.onPartial("");
         final String code = code(lang);
-        final Voice.EndOfSpeech eos = new Voice.EndOfSpeech();
+        final Voice.EndOfSpeech eos = new Voice.EndOfSpeech(c);
         MicServer.levels = v -> main.post(() -> {
             if (listener != l || finishing) return;
             l.onLevel(v);
@@ -256,6 +256,9 @@ final class ClaudeDictation {
         }
         String t = sb.toString();
         if (t.contains("ALSA lib") || t.contains("keep holding")) return ""; // a status or error line, not words
+        // Claude Code draws a live level meter (▁▂▃▄▅▆▇█) in the prompt while recording: not words (#118). Read as
+        // words, it made a quiet pause look like speech that had stopped changing, so listening closed empty.
+        t = t.replaceAll("[\\u2580-\\u259F]", " ");
         return t.replaceAll("\\s+", " ").trim();
     }
 

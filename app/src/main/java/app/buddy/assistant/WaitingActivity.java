@@ -145,7 +145,7 @@ public class WaitingActivity extends Screen {
         }
 
         card.addView(small(a, a.getString(R.string.waiting_reply)), gap(a, 12));
-        final EditText draft = new EditText(a);
+        final EditText draft = Ui.caret(new android.widget.EditText(a));
         draft.setText(it.draft);
         draft.setTextColor(TEXT);
         draft.setTextSize(15);

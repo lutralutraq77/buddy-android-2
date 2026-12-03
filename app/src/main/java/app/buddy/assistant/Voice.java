@@ -37,25 +37,43 @@ final class Voice {
      * end-of-speech of their own; Android's recognizer does). Follows the room's noise so a car or a street works.
      */
     static final class EndOfSpeech {
-        private static final long PAUSE_MS = 1800, NOTHING_SAID_MS = 8000;
-        private final long start = System.currentTimeMillis();
+        /** Auto pause; the microphone's first moments (its start-up click) aren't speech (#118). */
+        private static final long AUTO_PAUSE_MS = 1800, NOTHING_SAID_MS = 8000, WARM_UP_MS = 500;
+        /** Loud levels in a row before it counts as speech: one spike (a tap, a click) isn't (#118). */
+        private static final int LOUD_FRAMES = 2;
+        private final long start = System.currentTimeMillis(), pauseMs;
         private float floor = -1;
         private boolean spoke;
+        private int loud;
         private long quietSince;
+
+        /** The pause chosen in Settings (Voice → Pause), or Auto. */
+        EndOfSpeech(Context c) {
+            this(Prefs.voicePauseMs(c));
+        }
+
+        EndOfSpeech(long pauseMs) {
+            this.pauseMs = pauseMs > 0 ? pauseMs : AUTO_PAUSE_MS;
+        }
 
         /** A level (0..1); true once the user has spoken and then paused. */
         boolean feed(float v) {
             long now = System.currentTimeMillis();
             // the noise floor: follows quiet levels at once, louder ones only slowly
             floor = floor < 0 || v < floor ? v : floor + (v - floor) * 0.003f;
+            if (now - start < WARM_UP_MS) return false; // learn the room, don't judge yet
             if (v > floor + 0.18f) {
-                spoke = true;
-                quietSince = 0;
-            } else if (v < floor + 0.10f) {
-                if (quietSince == 0) quietSince = now;
+                if (++loud >= LOUD_FRAMES) {
+                    spoke = true;
+                    quietSince = 0;
+                }
+            } else {
+                loud = 0;
+                if (v < floor + 0.10f && quietSince == 0) quietSince = now;
             }
-            if (spoke) return quietSince != 0 && now - quietSince > PAUSE_MS;
-            return now - start > NOTHING_SAID_MS;
+            if (spoke) return quietSince != 0 && now - quietSince > pauseMs;
+            // nothing said yet: wait at least as long as the chosen pause before giving up
+            return now - start > Math.max(NOTHING_SAID_MS, pauseMs + WARM_UP_MS);
         }
     }
 
@@ -99,9 +117,22 @@ final class Voice {
 
     /** Warm up the chosen engine (a chat or the bubble opened) so the first tap on the mic is quick. */
     static void prepare(Context c) {
-        String engine = Prefs.voiceEngine(c), lang = Prefs.voiceLang(c);
+        String engine = engine(c), lang = Prefs.voiceLang(c);
         if ("claude".equals(engine) && ClaudeDictation.supports(lang)) ClaudeDictation.prepare(c, lang);
         else if ("chatgpt".equals(engine)) CodexDictation.prepare(c);
+    }
+
+    /**
+     * The engine to use: the one chosen in Settings, except that "the phone's" falls back to Claude's or ChatGPT's
+     * dictation, whichever is signed in, on a phone with no speech recognition service of its own (GrapheneOS or
+     * other phones without Google's apps), where it could only fail.
+     */
+    static String engine(Context c) {
+        String chosen = Prefs.voiceEngine(c);
+        if (!"phone".equals(chosen) || SpeechRecognizer.isRecognitionAvailable(c)) return chosen;
+        if (SetupState.planSignedIn(c, "claude") && ClaudeDictation.supports(Prefs.voiceLang(c))) return "claude";
+        if (SetupState.planSignedIn(c, "codex")) return "chatgpt";
+        return chosen;
     }
 
     /** Start listening. Returns an error message, or null when started. */
@@ -114,10 +145,11 @@ final class Voice {
         SpeechPause.listen(c); // before the microphone starts, so it hears the user and not the video (#56)
         String lang = Prefs.voiceLang(c);
         // Claude's dictation (on the user's Claude plan) for the languages it supports; otherwise the phone's
-        if ("claude".equals(Prefs.voiceEngine(c)) && ClaudeDictation.supports(lang)) {
+        String engine = engine(c);
+        if ("claude".equals(engine) && ClaudeDictation.supports(lang)) {
             return unwatchOnError(l, ClaudeDictation.listen(c, lang, l));
         }
-        if ("chatgpt".equals(Prefs.voiceEngine(c))) return unwatchOnError(l, CodexDictation.listen(c, l));
+        if ("chatgpt".equals(engine)) return unwatchOnError(l, CodexDictation.listen(c, l));
         if (!SpeechRecognizer.isRecognitionAvailable(c)) return unwatchOnError(l, c.getString(R.string.voice_no_recognizer));
         current = l;
         l.onStatus(c.getString(R.string.voice_starting));

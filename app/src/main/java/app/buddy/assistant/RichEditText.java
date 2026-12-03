@@ -33,6 +33,7 @@ final class RichEditText extends EditText {
 
     RichEditText(Context c) {
         super(c);
+        Ui.caret(this);
     }
 
     void onImages(Images l) {

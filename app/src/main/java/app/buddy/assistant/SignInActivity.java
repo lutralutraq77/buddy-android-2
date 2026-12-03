@@ -307,7 +307,7 @@ public class SignInActivity extends Screen implements Account.Listener {
         android.widget.Button openPage = button(this, getString(R.string.signin_pi_open_page), true);
         openPage.setVisibility(View.GONE);
         c.addView(openPage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 52)));
-        android.widget.EditText paste = new android.widget.EditText(this);
+        android.widget.EditText paste = Ui.caret(new android.widget.EditText(this));
         paste.setHint(R.string.signin_pi_paste_hint);
         paste.setHintTextColor(MUTED);
         paste.setTextColor(TEXT);
@@ -532,7 +532,7 @@ public class SignInActivity extends Screen implements Account.Listener {
             c.addView(text(this, getString(acc.agy() ? R.string.signin_paste_help_agy : R.string.signin_paste_help), 14, MUTED));
             LinearLayout r = row(this);
             r.setPaddingRelative(0, dp(this, 10), 0, 0);
-            EditText et = new EditText(this);
+            EditText et = Ui.caret(new android.widget.EditText(this));
             et.setHint(R.string.signin_code_hint);
             et.setHintTextColor(MUTED);
             et.setTextColor(TEXT);
@@ -569,7 +569,7 @@ public class SignInActivity extends Screen implements Account.Listener {
         TextView info = text(this, getString(R.string.signin_token_info), 13, MUTED);
         info.setPaddingRelative(0, dp(this, 6), 0, dp(this, 12));
         c.addView(info);
-        final android.widget.EditText et = new android.widget.EditText(this);
+        final android.widget.EditText et = Ui.caret(new android.widget.EditText(this));
         et.setHint("sk-ant-oat01-…");
         et.setHintTextColor(MUTED);
         et.setTextColor(TEXT);

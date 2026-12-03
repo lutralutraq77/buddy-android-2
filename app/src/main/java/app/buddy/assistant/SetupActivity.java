@@ -1766,7 +1766,7 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         final View preview = new View(this);
         preview.setBackground(oval(Prefs.accent(this)));
         r.addView(preview, new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)));
-        final EditText et = new EditText(this);
+        final EditText et = Ui.caret(new android.widget.EditText(this));
         et.setText(Theme.hex(Prefs.accent(this)));
         et.setTextColor(TEXT);
         et.setTypeface(mono(this, 400));
@@ -2031,7 +2031,7 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
     }
 
     private EditText mirrorField(String value, String hint) {
-        EditText et = new EditText(this);
+        EditText et = Ui.caret(new android.widget.EditText(this));
         et.setText(value);
         et.setHint(hint);
         et.setHintTextColor(MUTED);

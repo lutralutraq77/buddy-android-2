@@ -188,7 +188,7 @@ public class RoutinesActivity extends Screen {
         c.addView(text(this, getString(R.string.routines_blanks_info), 13, MUTED), gap(4));
         List<EditText> fields = new ArrayList<>();
         for (String b : blanks) {
-            EditText et = new EditText(this);
+            EditText et = Ui.caret(new android.widget.EditText(this));
             et.setHint(b);
             et.setHintTextColor(MUTED);
             et.setTextColor(TEXT);

@@ -985,7 +985,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         }
         LinearLayout other = row(this);
         other.setPaddingRelative(0, dp(this, 10), 0, 0);
-        final EditText et = new EditText(this);
+        final EditText et = Ui.caret(new android.widget.EditText(this));
         et.setHint(getString(R.string.chat_model_other_hint, Models.example(ses.backend)));
         et.setHintTextColor(MUTED);
         et.setTextColor(TEXT);
@@ -2263,7 +2263,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     private void newProject(final java.util.function.Consumer<String> pick) {
         LinearLayout c = column(this);
         c.addView(title(this, getString(R.string.files_new_folder), 18));
-        final EditText field = new EditText(this);
+        final EditText field = Ui.caret(new android.widget.EditText(this));
         field.setHint(R.string.files_name_hint);
         field.setHintTextColor(MUTED);
         field.setTextColor(TEXT);
@@ -2506,7 +2506,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         TextView ml = sectionLabel(this, getString(R.string.schedule_message));
         ml.setPaddingRelative(0, dp(this, 14), 0, dp(this, 4));
         c.addView(ml);
-        EditText msg = new EditText(this);
+        EditText msg = Ui.caret(new android.widget.EditText(this));
         msg.setText(p.text);
         msg.setHint(getString(R.string.schedule_message_hint));
         msg.setHintTextColor(MUTED);
@@ -2717,7 +2717,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     private void pickAllowedApp(Runnable done) {
         LinearLayout c = protect(column(this));
         c.addView(title(this, getString(R.string.rules_pick_app), 18));
-        EditText search = new EditText(this);
+        EditText search = Ui.caret(new android.widget.EditText(this));
         search.setHint(R.string.rules_search_apps);
         search.setHintTextColor(MUTED);
         search.setTextColor(TEXT);
@@ -3259,7 +3259,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         BuddyService bs = BuddyService.get();
         if (bs != null && bs.bubble() != null) bs.bubble().stopCountdown(); // no approving itself while the user writes
         btns.setVisibility(View.GONE);
-        EditText what = new EditText(this);
+        EditText what = Ui.caret(new android.widget.EditText(this));
         what.setHint(answering ? R.string.chat_answer_hint : R.string.chat_change_hint);
         what.setHintTextColor(MUTED);
         what.setTextColor(TEXT);
@@ -4155,7 +4155,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         final ViewGroup.LayoutParams was = row.getLayoutParams();
         LinearLayout box = protect(column(this));
         box.setGravity(Gravity.END);
-        final EditText et = new EditText(this);
+        final EditText et = Ui.caret(new android.widget.EditText(this));
         et.setText(m.text);
         et.setTextColor(TEXT);
         et.setTextSize(15);

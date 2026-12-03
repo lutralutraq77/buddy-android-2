@@ -141,7 +141,7 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
         typing = row(a);
         typing.setGravity(Gravity.CENTER_VERTICAL);
         typing.setPaddingRelative(dp(a, 8), dp(a, 6), dp(a, 8), dp(a, 8));
-        field = new EditText(a);
+        field = Ui.caret(new android.widget.EditText(a));
         field.setHint(R.string.browser_type_hint);
         field.setHintTextColor(MUTED);
         field.setTextColor(TEXT);
@@ -299,7 +299,7 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
     private void editAddress() {
         LinearLayout c = column(a);
         c.addView(title(a, a.getString(R.string.browser_go_title), 18));
-        EditText url = new EditText(a);
+        EditText url = Ui.caret(new android.widget.EditText(a));
         String[] page = Browser.page(key);
         url.setText(page == null || "about:blank".equals(page[0]) ? "" : page[0]);
         url.setSelectAllOnFocus(true);
