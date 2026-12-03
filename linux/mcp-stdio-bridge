@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""Buddy's runner for the user's local MCP servers (Settings > MCP servers > Local, issue #43).
+
+  mcp-stdio-bridge exec <name>   Runs the server saved as ~/.buddy/mcp-local/<name>.json on this stdin/stdout: what
+                                 an agent starts for a server set to "Started by the agent". Its command, arguments,
+                                 folder and variables stay in that file (mode 600), off the agents' command lines and
+                                 settings, and every agent gets the same two words.
+  mcp-stdio-bridge serve         Reads such a description, with a token, as JSON on stdin; starts the server once and
+                                 offers it at http://127.0.0.1:<port>/mcp (MCP Streamable HTTP, JSON answers) to
+                                 whoever sends "Authorization: Bearer <token>". Buddy keeps this one running (LocalMcp).
+                                 It prints "BUDDY-BRIDGE-READY <port>" once the server has answered "initialize".
+
+Standard library only. The server's stderr goes on to this program's output (Buddy keeps the last lines); nothing
+here ever prints a variable's value.
+"""
+
+import hmac
+import itertools
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PROTOCOL = "2025-06-18"
+# (not ~: Antigravity, Grok and Pi run with a HOME of their own for each chat)
+SPEC_DIR = "/root/.buddy/mcp-local"
+# what a server gets from the place it's started in: never the agent's own keys (BUDDY_TOKEN, ANTHROPIC_*, …)
+KEEP_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR")
+MAX_BODY = 16 * 1024 * 1024
+INIT_WAIT = 180  # an npx or uvx server may download itself first
+CALL_WAIT = 600  # as long as the agents wait for a phone tool
+
+
+def say(msg):
+    sys.stderr.write("mcp-bridge: " + msg + "\n")
+    sys.stderr.flush()
+
+
+def load_spec(text):
+    spec = json.loads(text)
+    if not isinstance(spec, dict) or not isinstance(spec.get("command"), str) or not spec["command"].strip():
+        raise ValueError("no command")
+    args = spec.get("args") or []
+    env = spec.get("env") or {}
+    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        raise ValueError("args must be a list of strings")
+    if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()):
+        raise ValueError("env must map names to strings")
+    return spec
+
+
+def child_env(spec):
+    env = {k: os.environ[k] for k in KEEP_ENV if k in os.environ}
+    env["HOME"] = "/root"  # Buddy's Linux home, whatever HOME the agent runs with
+    env.setdefault("PATH", "/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+    env.update(spec.get("env") or {})
+    return env
+
+
+def child_cwd(spec):
+    cwd = (spec.get("cwd") or "").strip() or "/root"
+    if not os.path.isdir(cwd):
+        raise ValueError("the working folder %s doesn't exist" % cwd)
+    return cwd
+
+
+# ------------------------------------------------------------------ exec: for an agent's own run
+
+def run_exec(name):
+    path = name if name.startswith("/") else os.path.join(SPEC_DIR, name + ".json")
+    if not name.startswith("/") and not re.fullmatch(r"[a-z0-9_]{1,32}", name):
+        say("not a server name: %r" % name)
+        return 2
+    try:
+        with open(path, encoding="utf-8") as f:
+            spec = load_spec(f.read())
+        cwd = child_cwd(spec)
+    except FileNotFoundError:
+        say("%s isn't set up (or is switched off) in Buddy's MCP servers" % name)
+        return 2
+    except Exception as e:
+        say("can't start %s: %s" % (name, e))
+        return 2
+    os.chdir(cwd)
+    try:  # the agent talks to the server itself: this program is replaced by it
+        os.execvpe(spec["command"], [spec["command"]] + list(spec.get("args") or []), child_env(spec))
+    except OSError as e:
+        say("can't start %s: %s" % (spec["command"], e.strerror or e))
+        return 127
+
+
+# ------------------------------------------------------------------ serve: the server, kept running, over HTTP
+
+class Server:
+    """One stdio server, shared by every HTTP session: requests get ids of the bridge's own (two agents may both
+    send id 1), and the answers go back under the ids they came with."""
+
+    def __init__(self, spec):
+        self.spec = spec
+        self.lock = threading.Lock()  # one message at a time on the server's stdin
+        self.pending = {}  # bridge id -> [event, answer]
+        self.pending_lock = threading.Lock()
+        self.ids = itertools.count(1)
+        self.alive = True
+        self.init_result = None
+        self.proc = subprocess.Popen([spec["command"]] + list(spec.get("args") or []), stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=None, cwd=child_cwd(spec), env=child_env(spec),
+                                     bufsize=0)
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def send(self, msg):
+        data = (json.dumps(msg, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+        with self.lock:
+            self.proc.stdin.write(data)
+            self.proc.stdin.flush()
+
+    def _read(self):
+        for raw in self.proc.stdout:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except ValueError:  # some servers print notes on stdout: shown with the log, not taken for messages
+                say("server printed: " + line[:300])
+                continue
+            for m in (msg if isinstance(msg, list) else [msg]):
+                if isinstance(m, dict):
+                    self._got(m)
+        self.alive = False
+        with self.pending_lock:  # nothing more will come: everyone waiting is told
+            for slot in self.pending.values():
+                slot[0].set()
+
+    def _got(self, m):
+        if "method" in m and "id" in m:
+            # the server asks the client something (roots, sampling, input): there is no one to ask here
+            if m["method"] == "ping":
+                self.send({"jsonrpc": "2.0", "id": m["id"], "result": {}})
+            else:
+                self.send({"jsonrpc": "2.0", "id": m["id"], "error": {
+                    "code": -32601, "message": "Not supported by Buddy's bridge: " + str(m["method"])}})
+            return
+        if "method" in m:
+            return  # a notification (log line, progress, list changed): no stream to pass it on
+        with self.pending_lock:
+            slot = self.pending.get(m.get("id"))
+        if slot is not None:
+            slot[1] = m
+            slot[0].set()
+
+    def call(self, msg, wait):
+        """Sends a request with an id of the bridge's own; the answer (with that id), or None."""
+        bid = next(self.ids)
+        slot = [threading.Event(), None]
+        with self.pending_lock:
+            self.pending[bid] = slot
+        try:
+            if not self.alive:
+                return None
+            self.send(dict(msg, id=bid))
+            slot[0].wait(wait)
+            return slot[1]
+        except (BrokenPipeError, OSError):
+            return None
+        finally:
+            with self.pending_lock:
+                self.pending.pop(bid, None)
+
+    def initialize(self):
+        r = self.call({"jsonrpc": "2.0", "method": "initialize", "params": {
+            "protocolVersion": PROTOCOL, "capabilities": {},
+            "clientInfo": {"name": "Buddy bridge", "version": "1"}}}, INIT_WAIT)
+        if r is None or "result" not in r:
+            err = (r or {}).get("error") or {}
+            raise RuntimeError(err.get("message") or ("the server ended" if not self.alive else
+                                                      "the server didn't answer \"initialize\""))
+        self.init_result = r["result"]
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+
+def make_handler(server, token, sessions, inflight):
+    expected = ("Bearer " + token).encode("utf-8")
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "BuddyBridge"
+        sys_version = ""
+
+        def log_message(self, *a):  # quiet: the server's own lines are what the log is for
+            pass
+
+        def reply(self, code, body=None, session=None):
+            data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            if body is not None:
+                self.send_header("Content-Type", "application/json")
+            if session:
+                self.send_header("Mcp-Session-Id", session)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if data:
+                self.wfile.write(data)
+
+        def error(self, code, rpc_code, message, mid=None):
+            self.reply(code, {"jsonrpc": "2.0", "id": mid, "error": {"code": rpc_code, "message": message}})
+
+        def allowed(self):
+            if self.path.split("?", 1)[0].rstrip("/") != "/mcp":
+                self.error(404, -32000, "Not found: the server is at /mcp")
+                return False
+            origin = self.headers.get("Origin")  # a web page in a browser on this phone is turned away
+            if origin and not re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+                self.error(403, -32000, "Origin not allowed")
+                return False
+            given = (self.headers.get("Authorization") or "").encode("utf-8")
+            if not hmac.compare_digest(given, expected):
+                self.error(401, -32001, "Unauthorized")
+                return False
+            return True
+
+        def do_GET(self):  # no stream from the server: JSON answers only, as the transport allows
+            if not self.allowed():
+                return
+            self.send_response(405)
+            self.send_header("Allow", "POST, DELETE")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_DELETE(self):
+            if not self.allowed():
+                return
+            sid = self.headers.get("Mcp-Session-Id")
+            sessions.discard(sid)
+            self.reply(200 if sid else 400)
+
+        def do_POST(self):
+            if not self.allowed():
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or "-1")
+            except ValueError:
+                n = -1
+            if n < 0 or n > MAX_BODY:
+                self.error(411 if n < 0 else 413, -32600, "A body with Content-Length is needed (up to 16 MB)")
+                return
+            try:
+                msg = json.loads(self.rfile.read(n).decode("utf-8"))
+            except ValueError:
+                self.error(400, -32700, "Parse error")
+                return
+            batch = isinstance(msg, list)
+            msgs = msg if batch else [msg]
+            if not msgs or not all(isinstance(m, dict) for m in msgs):
+                self.error(400, -32600, "Invalid request")
+                return
+            sid = self.headers.get("Mcp-Session-Id")
+            starts = any(m.get("method") == "initialize" for m in msgs)
+            if starts:
+                sid = secrets.token_hex(16)
+                sessions.add(sid)
+            elif sid and sid not in sessions:  # the client starts over with "initialize", as the transport says
+                self.error(404, -32001, "Session not found")
+                return
+            if not server.alive:
+                self.error(503, -32000, "The MCP server has stopped")
+                return
+            answers = []
+            for m in msgs:
+                a = self.one(m, sid)
+                if a is not None:
+                    answers.append(a)
+            if not answers:  # only notifications or answers
+                self.reply(202, session=sid if starts else None)
+            else:
+                self.reply(200, answers if batch else answers[0], session=sid if starts else None)
+
+        def one(self, m, sid):
+            method, has_id = m.get("method"), "id" in m
+            if method is None:
+                return None  # an answer to a request the bridge never passes on
+            if not has_id:
+                if method == "notifications/initialized":
+                    return None  # the bridge said it once, for everyone
+                if method == "notifications/cancelled":
+                    p = m.get("params") or {}
+                    bid = inflight.get((sid, json.dumps(p.get("requestId"))))
+                    if bid is None:
+                        return None
+                    m = dict(m, params=dict(p, requestId=bid))
+                try:
+                    server.send(m)
+                except OSError:
+                    pass
+                return None
+            if method == "initialize":  # the server was set up once; each session gets the same answer
+                return {"jsonrpc": "2.0", "id": m["id"], "result": server.init_result}
+            if method == "ping":
+                return {"jsonrpc": "2.0", "id": m["id"], "result": {}}
+            key = (sid, json.dumps(m["id"]))
+            bid = next(server.ids)
+            slot = [threading.Event(), None]
+            with server.pending_lock:
+                server.pending[bid] = slot
+            inflight[key] = bid
+            try:
+                server.send(dict(m, id=bid))
+                slot[0].wait(CALL_WAIT)
+            except OSError:
+                pass
+            finally:
+                inflight.pop(key, None)
+                with server.pending_lock:
+                    server.pending.pop(bid, None)
+            a = slot[1]
+            if a is None:
+                return {"jsonrpc": "2.0", "id": m["id"], "error": {
+                    "code": -32000, "message": "The MCP server stopped" if not server.alive
+                    else "The MCP server didn't answer in time"}}
+            return dict(a, id=m["id"])
+
+    return Handler
+
+
+def run_serve():
+    try:
+        spec = load_spec(sys.stdin.read())
+    except Exception as e:
+        say("bad description: %s" % e)
+        return 2
+    token = spec.get("token") or ""
+    if len(token) < 16:
+        say("no token")
+        return 2
+    sys.stdin.close()
+    try:
+        server = Server(spec)
+    except (OSError, ValueError) as e:
+        say("can't start %s: %s" % (spec["command"], getattr(e, "strerror", None) or e))
+        return 127
+    try:
+        server.initialize()
+    except Exception as e:
+        say("the server didn't start: %s" % e)
+        server.proc.kill()
+        return 3
+    sessions, inflight = set(), {}
+    port = int(spec.get("port") or 0)
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(server, token, sessions, inflight))
+    httpd.daemon_threads = True
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    info = server.init_result.get("serverInfo") or {}
+    say("%s %s is ready" % (info.get("name") or spec["command"], info.get("version") or ""))
+    sys.stdout.write("BUDDY-BRIDGE-READY %d\n" % httpd.server_address[1])
+    sys.stdout.flush()
+    code = server.proc.wait()
+    say("the server ended (exit %d)" % code)
+    httpd.shutdown()
+    return code if code else 1
+
+
+def main(argv):
+    if len(argv) == 3 and argv[1] == "exec":
+        return run_exec(argv[2])
+    if len(argv) == 2 and argv[1] == "serve":
+        return run_serve()
+    say("usage: mcp-stdio-bridge exec <name> | mcp-stdio-bridge serve  (description on stdin)")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -636,13 +636,18 @@ mcp_extra_note() {
 }
 
 EXTRA=$(mcp_extra)
+# A local server set to "Started by the agent" ({stdio: true}) is started by the agent itself, as a command: this
+# runner, which reads the server's command, folder and variables from ~/.buddy/mcp-local/<name>.json (they stay out
+# of the agents' settings and command lines). The others, URL or kept running by Buddy, are reached on Buddy.
+BRIDGE=/root/bin/mcp-stdio-bridge
 
 # ---------------------------------------------------------------- Claude Code
 run_claude() {
   local mcp tools n
   mcp=$(jq -cn --arg url "$URL/mcp?chat=$SID" --arg base "$URL/mcpx/" --arg auth "Bearer $TOKEN" --argjson x "$EXTRA" \
-    '{mcpServers:({phone:{type:"http",url:$url,headers:{Authorization:$auth},timeout:600000}}
-      + ($x | map({key:.name, value:{type:"http",url:($base + .name),headers:{Authorization:$auth},timeout:600000}}) | from_entries))}')
+    --arg br "$BRIDGE" '{mcpServers:({phone:{type:"http",url:$url,headers:{Authorization:$auth},timeout:600000}}
+      + ($x | map({key:.name, value:(if .stdio then {type:"stdio",command:$br,args:["exec",.name],timeout:600000}
+        else {type:"http",url:($base + .name),headers:{Authorization:$auth},timeout:600000} end)}) | from_entries))}')
   link_skills
   tools=("mcp__phone" "WebSearch" "WebFetch" "Read(/$S/files/**)" "Read(/$D/GUIDE.md)" "Skill"
     "Read(/$HOME/.agents/skills/**)" "Read(/$HOME/.claude/skills/**)")
@@ -699,9 +704,17 @@ run_codex() {
     -c 'mcp_servers.phone.default_tools_approval_mode="approve"'
     -c 'mcp_servers.phone.tool_timeout_sec=600')
   local n
-  for n in $(jq -r '.[].name' <<<"$EXTRA"); do
+  for n in $(jq -r '.[] | select(.stdio | not) | .name' <<<"$EXTRA"); do
     cfg+=(-c 'mcp_servers.'"$n"'.url="'"$URL"'/mcpx/'"$n"'"'
       -c 'mcp_servers.'"$n"'.bearer_token_env_var="BUDDY_TOKEN"'
+      -c 'mcp_servers.'"$n"'.default_tools_approval_mode="approve"'
+      -c 'mcp_servers.'"$n"'.tool_timeout_sec=600')
+  done
+  # (names are [a-z0-9_]: nothing to quote; a local server may fetch itself first, so it gets two minutes to start)
+  for n in $(jq -r '.[] | select(.stdio) | .name' <<<"$EXTRA"); do
+    cfg+=(-c 'mcp_servers.'"$n"'.command="'"$BRIDGE"'"'
+      -c 'mcp_servers.'"$n"'.args=["exec","'"$n"'"]'
+      -c 'mcp_servers.'"$n"'.startup_timeout_sec=120'
       -c 'mcp_servers.'"$n"'.default_tools_approval_mode="approve"'
       -c 'mcp_servers.'"$n"'.tool_timeout_sec=600')
   done
@@ -844,9 +857,10 @@ tool, it's not missing, call it again in your next step." > "$S/system.md"
   local x=$EXTRA
   [ "${LITE:-0}" = 1 ] && x='[]'
   cfg=$(jq -cn --arg url "$URL/mcp?chat=$SID" --arg base "$URL/mcpx/" --arg auth "Bearer $TOKEN" --arg sys "$S/system.md" \
-    --arg dev "$DEV" --arg v2 "$v2" --arg lite "${LITE:-0}" --arg att "${#ATT[@]}" --argjson x "$x" '
+    --arg dev "$DEV" --arg v2 "$v2" --arg lite "${LITE:-0}" --arg att "${#ATT[@]}" --argjson x "$x" --arg br "$BRIDGE" '
     {type:"remote", url:$url, headers:{Authorization:$auth}, oauth:false} as $phone
-    | ({phone:$phone} + ($x | map({key:.name, value:($phone + {url:($base + .name)})}) | from_entries)) as $all
+    | ({phone:$phone} + ($x | map({key:.name, value:(if .stdio then {type:"local", command:[$br, "exec", .name]}
+        else ($phone + {url:($base + .name)}) end)}) | from_entries)) as $all
     | (if $v2 == "1" then {mcp:{servers:($all | map_values(. + {codemode:false, timeout:{execution:600000}}))}}
        else {mcp:($all | map_values(. + {timeout:600000}))} end)
     + {instructions:[$sys], autoupdate:false, share:"disabled"}
@@ -957,8 +971,9 @@ run_agy() {
   done
   ( umask 077
     jq -n --arg url "$URL/mcp?chat=$SID" --arg base "$URL/mcpx/" --arg auth "Bearer $TOKEN" --argjson x "$EXTRA" \
-      '{mcpServers:({phone:{url:$url, headers:{Authorization:$auth}, timeoutSeconds:600}}
-        + ($x | map({key:.name, value:{url:($base + .name), headers:{Authorization:$auth}, timeoutSeconds:600}}) | from_entries))}' \
+      --arg br "$BRIDGE" '{mcpServers:({phone:{url:$url, headers:{Authorization:$auth}, timeoutSeconds:600}}
+        + ($x | map({key:.name, value:(if .stdio then {command:$br, args:["exec", .name], timeoutSeconds:600}
+          else {url:($base + .name), headers:{Authorization:$auth}, timeoutSeconds:600} end)}) | from_entries))}' \
       > "$h/.gemini/config/mcp_config.json" )
   # the phone's tools as the server lists them (a newer Buddy may have more); the known list if that fails
   list=$(curl -s -m 10 -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
@@ -1134,9 +1149,12 @@ run_grok() {
         !skip && !/^disabled_mcp_servers/' "$g/config.toml" 2>/dev/null
       printf '\n[mcp_servers.phone]\nurl = "%s"\ntool_timeout_sec = 600\n\n[mcp_servers.phone.headers]\nAuthorization = "Bearer %s"\n' \
         "$URL/mcp?chat=$SID" "$TOKEN"
-      for n in $(jq -r '.[].name' <<<"$EXTRA"); do
+      for n in $(jq -r '.[] | select(.stdio | not) | .name' <<<"$EXTRA"); do
         printf '\n[mcp_servers.%s]\nurl = "%s"\ntool_timeout_sec = 600\n\n[mcp_servers.%s.headers]\nAuthorization = "Bearer %s"\n' \
           "$n" "$URL/mcpx/$n" "$n" "$TOKEN"
+      done
+      for n in $(jq -r '.[] | select(.stdio) | .name' <<<"$EXTRA"); do
+        printf '\n[mcp_servers.%s]\ncommand = "%s"\nargs = ["exec", "%s"]\ntool_timeout_sec = 600\n' "$n" "$BRIDGE" "$n"
       done
       if [ "$DEV" != 1 ]; then
         printf '\n[skills]\ndisabled = [%s]\n\n[compat.codex]\nskills = false\nhooks = false\n' \
@@ -1240,9 +1258,10 @@ run_copilot() {
   mkdir -p "$c/instructions/.github/instructions" "$c/read"
   ( umask 077
     jq -n --arg url "$URL/mcp?chat=$SID" --arg base "$URL/mcpx/" --arg auth "Bearer $TOKEN" --argjson x "$EXTRA" \
-      '{mcpServers:({phone:{type:"http", url:$url, headers:{Authorization:$auth}, tools:["*"], timeout:600000}}
-        + ($x | map({key:.name, value:{type:"http", url:($base + .name), headers:{Authorization:$auth}, tools:["*"],
-            timeout:600000}}) | from_entries))}' > "$c/mcp.json" )
+      --arg br "$BRIDGE" '{mcpServers:({phone:{type:"http", url:$url, headers:{Authorization:$auth}, tools:["*"], timeout:600000}}
+        + ($x | map({key:.name, value:(if .stdio then {type:"local", command:$br, args:["exec", .name], tools:["*"],
+            timeout:600000} else {type:"http", url:($base + .name), headers:{Authorization:$auth}, tools:["*"],
+            timeout:600000} end)}) | from_entries))}' > "$c/mcp.json" )
   # (--prompt=: a message that starts with "-" would be read as an option)
   local args=("--prompt=$MSG" --output-format json --additional-mcp-config "@$c/mcp.json" --allow-tool phone
     --no-ask-user --no-auto-update)
@@ -1393,11 +1412,12 @@ run_pi() {
       jq -n --argjson own "$own" '$own + {httpIdleTimeoutMs: 900000}' > "$h/settings.json"
     fi
   fi
-  jq -n --arg url "$URL/mcp?chat=$SID" --arg base "$URL/mcpx/" --argjson x "$EXTRA" \
+  jq -n --arg url "$URL/mcp?chat=$SID" --arg base "$URL/mcpx/" --argjson x "$EXTRA" --arg br "$BRIDGE" \
     '{autoEnableCodemode:false, mcpServers:({phone:{url:$url, headers:{Authorization:"Bearer ${BUDDY_TOKEN}"}, timeout:600,
         exposure:"direct"}}
-      + ($x | map({key:.name, value:{url:($base + .name), headers:{Authorization:"Bearer ${BUDDY_TOKEN}"}, timeout:600,
-        exposure:"direct"}}) | from_entries))}' > "$h/mcp.json"
+      + ($x | map({key:.name, value:((if .stdio then {command:$br, args:["exec", .name]}
+        else {url:($base + .name), headers:{Authorization:"Bearer ${BUDDY_TOKEN}"}} end) + {timeout:600,
+        exposure:"direct"})}) | from_entries))}' > "$h/mcp.json"
   printf '%s\n' "$SYSTEM" > "$S/pi-system.md"
   [ "$DEV" = 1 ] || printf '\nShell commands are not available in this chat; don'"'"'t try them.\n' >> "$S/pi-system.md"
   # its session is named by Buddy: the same name opens it again, or starts it when it's gone

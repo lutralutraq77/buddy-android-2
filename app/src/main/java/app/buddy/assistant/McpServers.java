@@ -23,6 +23,7 @@ import java.util.Map;
  * address on Buddy itself (http://127.0.0.1:8765/mcpx/&lt;name&gt;, with Buddy's own token), and Buddy passes the
  * requests on with the server's key. So a key never enters Buddy's Linux, the five agents need no setup of their
  * own, and a server switched off is off for all of them at once. Not for a notification rule's run.
+ * A local server (issue #43) is a command in Buddy's Linux instead: see LocalMcp.
  */
 final class McpServers {
     static final String PATH = "/mcpx/";
@@ -34,12 +35,33 @@ final class McpServers {
         boolean on = true;
         /** [{name, description, sig}] as the server listed them at the last check. */
         JSONArray tools = new JSONArray();
+        /** "url": reached over HTTP. "local": a command run in Buddy's Linux (LocalMcp). */
+        String kind = "url";
+        /** A local server's command, its arguments (each one as typed: no shell splits them) and its folder. */
+        String command = "", cwd = "";
+        JSONArray args = new JSONArray();
+        /** The names of its variables; their values are one secret of their own (LocalMcp.envSecret). */
+        JSONArray env = new JSONArray();
+        /** Run once before it's first used, and what last ran through ("" when nothing has yet). */
+        String install = "", installed = "";
+        /** "agent": each agent starts it for its run. "buddy": Buddy keeps it running and the agents reach it on Buddy. */
+        String mode = LocalMcp.BY_AGENT;
 
         S(String id) {
             this.id = id;
         }
 
+        boolean local() {
+            return "local".equals(kind);
+        }
+
+        /** Kept running by Buddy (and reached like a URL server), rather than started by each agent. */
+        boolean kept() {
+            return local() && LocalMcp.BY_BUDDY.equals(mode);
+        }
+
         String host() {
+            if (local()) return command.substring(command.lastIndexOf('/') + 1);
             String h = android.net.Uri.parse(url).getHost();
             return h == null ? "" : h;
         }
@@ -62,6 +84,16 @@ final class McpServers {
                 s.on = o.optBoolean("on", true);
                 JSONArray t = o.optJSONArray("tools");
                 if (t != null) s.tools = t;
+                s.kind = o.optString("kind", "url");
+                s.command = o.optString("command");
+                s.cwd = o.optString("cwd");
+                s.install = o.optString("install");
+                s.installed = o.optString("installed");
+                s.mode = o.optString("mode", LocalMcp.BY_AGENT);
+                JSONArray x = o.optJSONArray("args");
+                if (x != null) s.args = x;
+                x = o.optJSONArray("env");
+                if (x != null) s.env = x;
                 cache.add(s);
             }
         } catch (Exception ignored) {
@@ -110,6 +142,7 @@ final class McpServers {
         if (s == null) return;
         all().remove(s);
         Secrets.remove(c, secretName(id));
+        Secrets.remove(c, LocalMcp.envSecret(id));
         try {
             store(c);
         } catch (Exception ignored) {
@@ -118,6 +151,15 @@ final class McpServers {
 
     static synchronized void setOn(Context c, S s, boolean on) {
         s.on = on;
+        try {
+            store(c);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The tools a server listed (a local server's test, or its first start). */
+    static synchronized void setTools(Context c, S s, JSONArray tools) {
+        s.tools = tools;
         try {
             store(c);
         } catch (Exception ignored) {
@@ -135,11 +177,15 @@ final class McpServers {
     /**
      * Saves the list (no keys) and tells Buddy's Linux which servers are on: their names and their tools (the helper
      * builds each agent's settings from it). No address and no key goes there: an agent only ever talks to Buddy.
+     * A local server started by the agents is marked "stdio": the helper has them start it (see LocalMcp.apply).
      */
     private static synchronized void store(Context c) throws Exception {
         JSONArray a = new JSONArray(), on = new JSONArray();
         for (S s : all()) {
-            a.put(new JSONObject().put("id", s.id).put("url", s.url).put("on", s.on).put("tools", s.tools));
+            JSONObject o = new JSONObject().put("id", s.id).put("url", s.url).put("on", s.on).put("tools", s.tools);
+            if (s.local()) o.put("kind", s.kind).put("command", s.command).put("args", s.args).put("cwd", s.cwd)
+                    .put("env", s.env).put("install", s.install).put("installed", s.installed).put("mode", s.mode);
+            a.put(o);
             if (!s.on) continue;
             JSONArray names = new JSONArray();
             StringBuilder sigs = new StringBuilder();
@@ -148,11 +194,14 @@ final class McpServers {
                 names.put(t.optString("name"));
                 sigs.append(sigs.length() == 0 ? "" : ", ").append(t.optString("sig"));
             }
-            on.put(new JSONObject().put("name", s.id).put("tools", names).put("sigs", sigs.toString()));
+            JSONObject e = new JSONObject().put("name", s.id).put("tools", names).put("sigs", sigs.toString());
+            if (s.local() && !s.kept()) e.put("stdio", true);
+            on.put(e);
         }
         Prefs.setMcpServers(c, a.toString());
         if (!Linux.installed(c)) return;
         Linux.write(new File(Linux.root(c), "root/.buddy/mcp-servers.json"), on.toString());
+        LocalMcp.apply(c);
     }
 
     /**
@@ -315,8 +364,19 @@ final class McpServers {
                     : "The MCP server \"" + id + "\" is switched off in Buddy (Settings → MCP servers).");
             return;
         }
-        String[] key = header(c, s.id);
-        HttpURLConnection con = (HttpURLConnection) new URL(s.url).openConnection();
+        String target = s.url;
+        String[] key;
+        if (s.local()) { // kept running by Buddy: on to its bridge, with the bridge's token (an agent never sees it)
+            target = s.kept() ? LocalMcp.url(s.id) : null;
+            key = LocalMcp.header(s.id);
+            if (target == null || key == null) {
+                error(out, 503, s.kept() ? "The local MCP server \"" + id + "\" isn't running in Buddy right now: "
+                        + LocalMcp.stateText(c, s.id) + " (Settings → MCP servers)."
+                        : "The local MCP server \"" + id + "\" is started by each agent itself, not reached on Buddy.");
+                return;
+            }
+        } else key = header(c, s.id);
+        HttpURLConnection con = (HttpURLConnection) new URL(target).openConnection();
         con.setRequestMethod(method);
         con.setConnectTimeout(30_000);
         con.setReadTimeout(10 * 60_000); // a tool may take long; the agents wait as long for the phone's
@@ -395,7 +455,7 @@ final class McpServers {
             List<S> todo;
             synchronized (McpServers.class) {
                 todo = new ArrayList<>();
-                for (S s : all()) if (s.tools.length() == 0) todo.add(s);
+                for (S s : all()) if (s.tools.length() == 0 && !s.local()) todo.add(s);
             }
             for (S s : todo) {
                 try {
@@ -417,7 +477,9 @@ final class McpServers {
     static synchronized String exported() {
         try {
             JSONObject servers = new JSONObject();
-            for (S s : all()) servers.put(s.id, new JSONObject().put("type", "http").put("url", s.url));
+            for (S s : all()) servers.put(s.id, s.local() // (a local server's variables stay out: they may be keys)
+                    ? new JSONObject().put("type", "stdio").put("command", s.command).put("args", s.args)
+                    : new JSONObject().put("type", "http").put("url", s.url));
             return new JSONObject().put("mcpServers", servers).toString(2);
         } catch (Exception e) {
             return "{}";

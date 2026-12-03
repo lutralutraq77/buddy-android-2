@@ -31,6 +31,7 @@ final class Helper {
             {"linux/browser-prompt.md", "/root/.buddy/browser-prompt.md", "600"},
             {"linux/lite-prompt.md", "/root/.buddy/lite-prompt.md", "600"}, // a lite chat's short prompt (see Lite)
             {"linux/onphone-get", "/root/bin/onphone-get", "700"}, // fetches models on this phone (see OnPhone)
+            {"linux/mcp-stdio-bridge", "/root/bin/mcp-stdio-bridge", "700"}, // runs the user's local MCP servers (LocalMcp)
             {"linux/AGENTS.md", "/root/.buddy/work/AGENTS.md", "600"},
             {"linux/android-app/SKILL.md", "/root/.buddy/work/.claude/skills/android-app/SKILL.md", "600"},
             {"linux/android-app/build-apk.sh", "/root/.buddy/work/.claude/skills/android-app/build-apk.sh", "700"},

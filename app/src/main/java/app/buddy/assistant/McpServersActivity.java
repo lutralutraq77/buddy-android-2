@@ -72,6 +72,9 @@ public class McpServersActivity extends Screen {
         Button add = button(this, getString(R.string.mcp_add), all.isEmpty());
         add.setOnClickListener(v -> editor(null));
         body.addView(add, tall(14));
+        Button local = button(this, getString(R.string.mcp_local_add), false); // a command in Buddy's Linux (LocalMcp)
+        local.setOnClickListener(v -> LocalMcpSheet.open(this, null, this::refresh));
+        body.addView(local, tall(8));
         Button in = button(this, getString(R.string.mcp_import), false);
         in.setOnClickListener(v -> importSheet());
         body.addView(in, tall(8));
@@ -85,6 +88,13 @@ public class McpServersActivity extends Screen {
             body.addView(out, tall(8));
         }
         body.addView(text(this, getString(R.string.mcp_note), 12, MUTED), gap(18));
+    }
+
+    /** After a local server's sheet changed something (it may call from another thread). */
+    private void refresh() {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) render();
+        });
     }
 
     private LinearLayout.LayoutParams gap(int top) {
@@ -107,11 +117,15 @@ public class McpServersActivity extends Screen {
         TextView nm = title(this, s.id, 15);
         if (!s.on) nm.setTextColor(MUTED);
         t.addView(nm);
-        t.addView(single(monoText(this, (s.on ? "" : getString(R.string.api_keys_off) + " · ") + s.host() + " · "
+        t.addView(single(monoText(this, (s.on ? "" : getString(R.string.api_keys_off) + " · ")
+                + (s.local() ? LocalMcpSheet.summary(this, s) : s.host()) + " · "
                 + getString(R.string.mcp_tools_count, s.tools.length()), 12, MUTED)));
         r.addView(t, weight1());
         r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
-        r.setOnClickListener(v -> editor(s));
+        r.setOnClickListener(v -> {
+            if (s.local()) LocalMcpSheet.open(this, s, this::refresh);
+            else editor(s);
+        });
         return r;
     }
 
