@@ -43,6 +43,8 @@ final class Ui {
             ACCENT_SOFT = 0x29D97757,
             ERR_SOFT = 0x1FE58A7A;
     static boolean DARK = true;
+    /** The Adwaita style (Settings → Appearance → Surface): GNOME's palette, shapes and headings. */
+    static boolean ADW = false;
 
     private static final Map<String, Typeface> FONTS = new HashMap<>();
 
@@ -143,8 +145,18 @@ final class Ui {
     static GradientDrawable rounded(Context c, int color, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(c, radiusDp));
+        d.setCornerRadius(dp(c, shape(radiusDp)));
         return d;
+    }
+
+    /**
+     * A corner radius in Buddy's own scale, as the current style draws it. Adwaita's is tighter and has three steps:
+     * 6 for small things (tags, small chips), 9 for controls (buttons, fields, toggles), 12 for cards, lists and
+     * sheets. Pills (radius past 24) and hairline corners (4 or less) stay as they are.
+     */
+    static int shape(int radiusDp) {
+        if (!ADW || radiusDp <= 4 || radiusDp > 24) return radiusDp;
+        return radiusDp <= 10 ? 6 : radiusDp <= 16 ? 9 : 12;
     }
 
     static GradientDrawable outlined(Context c, int fill, int radiusDp, int stroke, int strokeDp) {
@@ -157,7 +169,7 @@ final class Ui {
     static GradientDrawable corners(Context c, int color, int tl, int tr, int br, int bl) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        float a = dp(c, tl), b = dp(c, tr), e = dp(c, br), f = dp(c, bl);
+        float a = dp(c, shape(tl)), b = dp(c, shape(tr)), e = dp(c, shape(br)), f = dp(c, shape(bl));
         d.setCornerRadii(new float[]{a, a, b, b, e, e, f, f});
         return d;
     }
@@ -310,6 +322,13 @@ final class Ui {
 
     /** 13sp/600 muted sentence-case label above a group of cards; padding 20/20/20/8. */
     static TextView sectionLabel(Context c, String s) {
+        if (ADW) { // a preferences group's title: the "heading" style, bold in the text colour, over the list's edge
+            TextView t = text(c, s, 15, TEXT);
+            t.setTypeface(sans(c, 700));
+            t.setPaddingRelative(dp(c, 22), dp(c, 24), dp(c, 22), dp(c, 10));
+            t.setAccessibilityHeading(true);
+            return t;
+        }
         TextView t = text(c, s, 13, MUTED);
         t.setTypeface(sans(c, 600));
         t.setPaddingRelative(dp(c, 20), dp(c, 20), dp(c, 20), dp(c, 8));
@@ -318,9 +337,10 @@ final class Ui {
 
     /** A screen's large title (34sp, tight), as on Chats and Settings. */
     static TextView largeTitle(Context c, String s) {
-        TextView t = text(c, s, 34, TEXT);
-        t.setTypeface(sans(c, 600));
-        t.setLetterSpacing(-0.02f);
+        TextView t = text(c, s, ADW ? 30 : 34, TEXT);
+        t.setTypeface(sans(c, ADW ? 800 : 600)); // Adwaita's title-1: heavy, a little smaller
+        t.setLetterSpacing(ADW ? -0.01f : -0.02f);
+        t.setAccessibilityHeading(true);
         t.setPaddingRelative(dp(c, 20), dp(c, 12), dp(c, 20), dp(c, 4));
         return t;
     }
@@ -331,7 +351,8 @@ final class Ui {
      */
     static LinearLayout group(Context c) {
         LinearLayout g = column(c);
-        g.setBackground(rounded(c, CARD, 20));
+        // (Adwaita's light cards are white on near-white: a faint edge keeps them apart, as its shadow does)
+        g.setBackground(ADW && !DARK ? outlined(c, CARD, 20, Theme.withAlpha(TEXT, 0x14), 1) : rounded(c, CARD, 20));
         g.setClipToOutline(true);
         return g;
     }
@@ -347,7 +368,7 @@ final class Ui {
             View line = new View(c);
             line.setBackgroundColor(LINE);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
-            lp.setMarginStart(dp(c, textStartDp));
+            if (!ADW) lp.setMarginStart(dp(c, textStartDp)); // (Adwaita's boxed lists: edge to edge)
             group.addView(line, lp);
         }
         group.addView(row, full());
@@ -579,8 +600,10 @@ final class Ui {
         final View knob = new View(c);
         final boolean[] state = {on};
         Runnable paint = () -> {
-            track.setBackground(rounded(c, state[0] ? ACCENT : CARD2, 14));
-            knob.setBackground(oval(state[0] ? ON_ACCENT : MUTED));
+            int off = ADW ? Theme.blend(TEXT, CARD, DARK ? 0.22f : 0.18f) : CARD2;
+            track.setBackground(rounded(c, state[0] ? ACCENT : off, ADW ? 99 : 14)); // (Adwaita's is a pill)
+            knob.setBackground(oval(ADW ? 0xFFFFFFFF : state[0] ? ON_ACCENT : MUTED));
+            if (ADW) knob.setElevation(dp(c, 1));
             FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20),
                     Gravity.CENTER_VERTICAL | (state[0] ? Gravity.END : Gravity.START));
             kp.leftMargin = kp.rightMargin = dp(c, 4);
@@ -593,6 +616,17 @@ final class Ui {
             state[0] = !state[0];
             paint.run();
             l.onToggle(state[0]);
+            r.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED);
+        });
+        // a screen reader hears a switch, on or off, not just the text
+        r.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(state[0]);
+            }
         });
         return r;
     }

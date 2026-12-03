@@ -13,10 +13,13 @@ import android.view.Window;
  */
 final class Theme {
     static final String[][] ACCENTS = {
-            {"#D97757", "Coral"}, {"#4F8BFF", "Ocean"}, {"#3FB98A", "Mint"},
+            {"#D97757", "Coral"}, {"#3584E4", "Ocean"}, // Ocean: GNOME's blue {"#3FB98A", "Mint"},
             {"#9A7CFF", "Violet"}, {"#E5678F", "Rose"}, {"#E0A43A", "Amber"},
     };
-    static final String[][] SURFACES = {{"warm", "Warm"}, {"neutral", "Neutral"}, {"black", "Black"}};
+    static final String[][] SURFACES = {{"adwaita", "Adwaita"}, {"warm", "Warm"}, {"neutral", "Neutral"}, {"black", "Black"}};
+    /** A new install's look: GNOME's (libadwaita's) palette and shapes with its blue accent. */
+    static final String DEFAULT_SURFACE = "adwaita";
+    static final int DEFAULT_ACCENT = 0xFF3584E4;
     static final String[][] MODES = {{"system", "System"}, {"light", "Light"}, {"dark", "Dark"}};
 
     private static String applied = "";
@@ -32,7 +35,7 @@ final class Theme {
 
     /** {@link #SURFACES} with labels in the user's language. */
     static String[][] surfaces(Context c) {
-        return labeled(c, SURFACES, R.string.prefs_surface_warm, R.string.prefs_surface_neutral, R.string.prefs_surface_black);
+        return labeled(c, SURFACES, R.string.prefs_surface_adwaita, R.string.prefs_surface_warm, R.string.prefs_surface_neutral, R.string.prefs_surface_black);
     }
 
     /** {@link #MODES} with labels in the user's language. */
@@ -64,7 +67,9 @@ final class Theme {
         if (key.equals(applied)) return false;
         applied = key;
 
-        if (dark) {
+        Ui.ADW = "adwaita".equals(surface);
+        if (Ui.ADW) adwaita(dark);
+        else if (dark) {
             // Buddy 3: soft layered surfaces (BG < CARD < CARD2); NAV is the floating nav pill
             switch (surface) {
                 case "neutral":
@@ -92,8 +97,10 @@ final class Theme {
             Ui.ERR = 0xFFC5483A;
             Ui.USER = blend(accent, Ui.CARD, 0.22f);
         }
+        if (Ui.ADW) Ui.USER = blend(accent, dark ? Ui.BG : Ui.CARD, dark ? 0.36f : 0.18f);
         Ui.ACCENT = accent;
-        Ui.ON_ACCENT = luminance(accent) > 0.45 ? 0xFF1A1714 : 0xFFFFFFFF;
+        // (GNOME puts white on its accents, up to the light ones: yellow keeps dark text)
+        Ui.ON_ACCENT = luminance(accent) > (Ui.ADW ? 0.62 : 0.45) ? 0xFF1A1714 : 0xFFFFFFFF;
         Ui.ACCENT_TEXT = dark ? accent : darken(accent, luminance(accent) > 0.45 ? 0.62f : 0.85f);
         Ui.LINE = withAlpha(Ui.TEXT, 0x10);
         Ui.OUTLINE = withAlpha(Ui.TEXT, 0x22);
@@ -102,6 +109,28 @@ final class Theme {
         Ui.CODE_TEXT = 0xFFF4EFE6; // the code block stays dark in both modes
         Ui.DARK = dark;
         return true;
+    }
+
+    /**
+     * libadwaita's palette (GNOME HIG): the window, cards a step lighter (dark) or white (light), dim labels at 55%,
+     * and GNOME's own success and error colours.
+     */
+    private static void adwaita(boolean dark) {
+        if (dark) {
+            set(0xFF222226, 0xFF303034, 0xFF3D3D41, 0xFF2E2E32, 0xFF1D1D20);
+            Ui.TEXT = 0xFFFFFFFF;
+            Ui.TEXT2 = 0xFFDBDBDC; // 80%
+            Ui.MUTED = 0xFF9C9C9E; // dim-label, 55%
+            Ui.OK = 0xFF57E389;
+            Ui.ERR = 0xFFFF7B63;
+        } else {
+            set(0xFFFAFAFB, 0xFFFFFFFF, 0xFFEBEBED, 0xFFFFFFFF, 0xFF1D1D20);
+            Ui.TEXT = 0xFF2E2E33; // rgba(0, 0, 6, 0.8)
+            Ui.TEXT2 = 0xFF4A4A4F;
+            Ui.MUTED = 0xFF6E6E73;
+            Ui.OK = 0xFF1B8553;
+            Ui.ERR = 0xFFC01C28;
+        }
     }
 
     private static void set(int bg, int card, int card2, int nav, int code) {

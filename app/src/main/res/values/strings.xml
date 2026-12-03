@@ -272,6 +272,8 @@
     <string name="prefs_surface_warm">Warm</string>
     <string name="prefs_surface_neutral">Neutral</string>
     <string name="prefs_surface_black">Black</string>
+    <!-- GNOME's design language (libadwaita): a name, the same in every language -->
+    <string name="prefs_surface_adwaita" translatable="false">Adwaita</string>
     <!-- Accent colour names, read aloud by TalkBack for the colour swatches. -->
     <string name="prefs_accent_coral">Coral</string>
     <string name="prefs_accent_ocean">Ocean</string>
@@ -1351,7 +1353,7 @@
     <!-- Label of the background tone picker. -->
     <string name="setup_surface">Surface</string>
     <!-- "Warm" and "Black" are options of the Surface picker: use the same words as those options. -->
-    <string name="setup_surface_note">Warm is Buddy\'s original tone. Black (true black) applies in dark mode only.</string>
+    <string name="setup_surface_note">Adwaita follows GNOME\'s design: its colours, tighter corners and bold group headings. Warm is Buddy\'s original tone. Black (true black) applies in dark mode only.</string>
     <!-- Setting: Buddy's face on the floating bubble and next to its replies. Title above two short choices. -->
     <string name="setup_face">Buddy\'s look</string>
     <!-- Choice: Buddy's own drawn face. Keep it short. -->

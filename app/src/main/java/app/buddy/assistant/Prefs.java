@@ -617,7 +617,7 @@ final class Prefs {
         if (android.os.Build.VERSION.SDK_INT >= 31 && accentFromWallpaper(c)) { // (the check here too: for lint)
             return c.getColor(android.R.color.system_accent1_500) | 0xFF000000;
         }
-        return sp(c).getInt("accent", 0xFFD97757);
+        return sp(c).getInt("accent", Theme.DEFAULT_ACCENT);
     }
 
     static void setAccent(Context c, int color) {
@@ -671,7 +671,7 @@ final class Prefs {
 
     /** Surface style: "warm", "neutral" or "black" (black applies in dark mode only). */
     static String surface(Context c) {
-        return sp(c).getString("surface", "warm");
+        return sp(c).getString("surface", Theme.DEFAULT_SURFACE);
     }
 
     static void setSurface(Context c, String s) {
