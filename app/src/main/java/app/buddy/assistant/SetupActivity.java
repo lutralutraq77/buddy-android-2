@@ -620,6 +620,10 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         more.addView(valueRow(getString(R.string.api_keys_defaults), set == 0 ? getString(R.string.api_keys_own_default)
                 : getResources().getQuantityString(R.plurals.agents_defaults_set, set, set), v -> defaultsSheet(this)), full());
         more.addView(divider(), lineParams());
+        // another agent carries a chat on when its agent reaches its plan's limit (issue #32)
+        more.addView(valueRow(getString(R.string.fallback_setting), getString(Fallback.modeName(Fallback.mode(this))),
+                v -> FallbackUi.sheet(this, this::render)), full());
+        more.addView(divider(), lineParams());
         // where Buddy's Linux downloads from: Alpine's and npm's own servers, a mirror in the country, or the user's own
         more.addView(valueRow(getString(R.string.setup_mirror), mirrorLabel(Mirrors.current(this)), v -> mirrorSheet()), full());
         addCard(more);

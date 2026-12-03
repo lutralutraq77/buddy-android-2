@@ -3112,6 +3112,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         renderApproval();
         renderLater();
         renderInterrupted();
+        FallbackUi.card(this, interruptedBox, ses, hub); // its agent reached its limit: go on with another? (issue #32)
         onBrowserChanged();
         paintLive();
         if (resumed) restoreUnsent(ses);

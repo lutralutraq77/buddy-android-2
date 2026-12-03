@@ -522,6 +522,11 @@ final class ChatHub {
      * its digest. Not when it can't start (said in the chat then, as any failed send).
      */
     void carryOn(Sessions.Session ses, String line, String prompt) {
+        carryOn(ses, line, null, prompt);
+    }
+
+    /** With files: the attachments of a message sent again (see Fallback), which the line shows too. */
+    void carryOn(Sessions.Session ses, String line, List<String> files, String prompt) {
         if (ses.running) return;
         // (a scheduled run's turn: scheduled still, with its wait for an unlock and its end told when it is over)
         boolean scheduled = ses.carryScheduled, quiet = ses.carryQuiet;
@@ -529,7 +534,7 @@ final class ChatHub {
         sendingOwn = true;
         String err;
         try {
-            err = send(ses, line, null, prompt, scheduled, false);
+            err = send(ses, line, files, prompt, scheduled, false);
         } finally {
             sendingOwn = false;
         }
@@ -634,6 +639,7 @@ final class ChatHub {
                     : R.string.hub_accessibility_off);
         }
         String forAgent = prompt != null ? prompt : text.isEmpty() && hasFiles ? "Have a look at what I attached." : text;
+        Fallback.started(ses, forAgent, files, rule || sendingOwn, scheduled); // (sent again if its agent hits its limit)
         // the chat was switched to this agent: it begins anew, with the chat so far (before this message is added)
         // or it's a fork, or the user edited a message (issue #44): the agent starts fresh with the chat up to here
         final boolean fresh = ses.handover != null || ses.reseed;
@@ -1373,7 +1379,8 @@ final class ChatHub {
         if (ses == null) return; // unknown chat (deleted, or started outside Buddy)
         ses.lastEventAt = SystemClock.elapsedRealtime();
         String type = ev.optString("type");
-        if (!ses.running && (("system".equals(type) && !"model".equals(ev.optString("subtype"))) || "assistant".equals(type))) startRun(ses);
+        Fallback.onEvent(ses, type, ev); // (its errors and usage: did it end on its plan's limit?)
+        if (!ses.running &&(("system".equals(type) && !"model".equals(ev.optString("subtype"))) || "assistant".equals(type))) startRun(ses);
         switch (type) {
             case "system":
                 if ("model".equals(ev.optString("subtype"))) { // Codex, after its turn (see buddy-run)
@@ -1566,6 +1573,8 @@ final class ChatHub {
                         main.post(() -> {
                             if (!ses.running) sendNoteAsMessage(ses, msg);
                         });
+                    } else {
+                        Fallback.runEnded(this, ses); // its plan's limit: stop, ask or go on with another agent (issue #32)
                     }
                 }
                 break;
