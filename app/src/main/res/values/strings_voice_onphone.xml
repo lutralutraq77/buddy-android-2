@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Voice input and output that run on the phone itself (WhisperDictation, ESpeak). -->
+
+    <!-- Settings → Voice → Voice input: the option that runs whisper.cpp on the phone. Short: one of four segments. -->
+    <string name="setup_voice_onphone">On this phone</string>
+    <string name="setup_voice_input_onphone">Whisper (whisper.cpp) runs in Buddy\'s Linux on this phone: no account, nothing leaves the phone, and it works offline once the model is downloaded. Works without Google\'s speech recognition. The words appear when you pause.</string>
+    <string name="whisper_model">Speech model</string>
+    <string name="whisper_note_tiny">Tiny: fastest, but it gets more words wrong.</string>
+    <string name="whisper_note_base">Base: a good balance of speed and accuracy.</string>
+    <string name="whisper_note_small">Small: the most accurate, and the slowest to transcribe.</string>
+    <!-- %1$s = the model's size, like "142 MB". -->
+    <string name="whisper_download">Download (%1$s)</string>
+    <!-- %1$s = the model's size. -->
+    <string name="whisper_downloaded">On this phone · %1$s</string>
+    <string name="whisper_installing">Installing whisper.cpp in Buddy\'s Linux…</string>
+    <!-- %1$s = downloaded so far, %2$s = the model's size. -->
+    <string name="whisper_downloading">Downloading… %1$s of %2$s</string>
+    <string name="whisper_cancel">Cancel</string>
+    <string name="whisper_delete">Delete model</string>
+    <string name="whisper_delete_info">The speech model is removed from this phone. You can download it again any time.</string>
+    <string name="whisper_download_failed">Couldn\'t set up voice on this phone</string>
+    <string name="whisper_not_ready">Download a speech model in Settings → Voice to use voice on this phone.</string>
+    <!-- %1$s = what went wrong (technical, often in English). -->
+    <string name="whisper_failed">Voice on this phone couldn\'t transcribe: %1$s</string>
+    <!-- %1$s = the end of the worker's log (technical, English), or dictation_no_details. -->
+    <string name="whisper_no_start">whisper.cpp didn\'t start: %1$s</string>
+    <string name="whisper_no_answer">whisper.cpp took too long</string>
+
+    <!-- Settings → Voice → Voice output: eSpeak NG in Buddy's Linux. -->
+    <string name="setup_voice_output_espeak">eSpeak NG, in Buddy\'s Linux: a robotic voice, but it needs no speech engine on the phone and works offline. Installed the first time it reads.</string>
+    <string name="setup_voice_no_tts">This phone has no text-to-speech engine, so eSpeak NG in Buddy reads replies aloud. For natural voices (Piper), install a speech engine app such as SherpaTTS from F-Droid: Buddy then uses it automatically.</string>
+    <string name="setup_voice_find_sherpa">Find SherpaTTS on F-Droid</string>
+    <string name="espeak_installing">Installing eSpeak NG to read aloud…</string>
+    <!-- %1$s = what went wrong (technical, often in English). -->
+    <string name="espeak_failed">eSpeak NG couldn\'t read aloud: %1$s</string>
+</resources>

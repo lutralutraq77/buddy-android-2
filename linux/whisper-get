@@ -1,0 +1,77 @@
+#!/bin/bash
+# Voice input on this phone (Buddy's WhisperDictation): whisper.cpp through pywhispercpp, and its speech models.
+#   whisper-get engine          Python, NumPy and pywhispercpp's prebuilt wheel (pinned by hash) → $D/engine-ok
+#   whisper-get model <name>    ggml-<name>.bin (tiny, base or small) from Hugging Face → $D/models/
+# Nothing is compiled. A model's SHA-256 comes from Hugging Face itself (the x-linked-etag header of its download
+# address, the checksum of the stored file) and the file is refused if it doesn't match. A download that stopped goes
+# on where it left off. Prints the reason on failure.
+set -u
+D=/root/.buddy/whisper
+VERSION=1.5.1
+mkdir -p "$D/models" "$D/tmp"
+
+fetch() { # url sha256 target
+  # a partial download of another file (an older copy of the model) isn't resumed: it would never match
+  if [ -e "$3" ] && [ "$(cat "$3.sha" 2>/dev/null)" != "$2" ]; then rm -f "$3"; fi
+  echo "$2" > "$3.sha"
+  # (-sS: errors only, no progress numbers that a check for "416" could match)
+  curl -sSfL --retry 3 --retry-delay 2 -C - -o "$3" "$1" 2>"$D/tmp/curl.err" \
+    || { [ -s "$3" ] && grep -q "error: 416" "$D/tmp/curl.err"; } \
+    || { echo "Download failed: $(tail -c 300 "$D/tmp/curl.err")"; return 1; }
+  if ! echo "$2  $3" | sha256sum -c - >/dev/null 2>&1; then
+    rm -f "$3" "$3.sha"
+    echo "The download didn't match its checksum. Try again."
+    return 1
+  fi
+  rm -f "$3.sha"
+}
+
+case "${1:-}" in
+  engine)
+    if [ "$(cat "$D/engine-ok" 2>/dev/null)" = "$VERSION" ] && python3 -I -c 'import pywhispercpp.model' >/dev/null 2>&1; then
+      echo "OK"; exit 0
+    fi
+    rm -f "$D/engine-ok"
+    # Alpine's own builds of what pywhispercpp needs; --wait: another install in Buddy's Linux may hold apk's lock
+    apk --wait 120 add -q python3 py3-pip py3-numpy py3-requests py3-tqdm py3-platformdirs >"$D/tmp/apk.log" 2>&1 \
+      || { echo "Couldn't install Python: $(tail -c 300 "$D/tmp/apk.log")"; exit 1; }
+    # pywhispercpp ships whisper.cpp prebuilt for Alpine (musllinux aarch64): one wheel per Python version, each pinned
+    cat > "$D/tmp/requirements.txt" <<'EOF'
+pywhispercpp==1.5.1 \
+    --hash=sha256:13cd81bf649bc30c767e7932fd0418e3686f230057c4b44e8efddfe76becf309 \
+    --hash=sha256:26a937670b64427f2dbd310f29981f60c1f8ba9152a6ca435733c70446862995 \
+    --hash=sha256:4cbc1a5f7cca057fd107ac30c879a16f6bd7de0819c5052a22ec87220fedcd36 \
+    --hash=sha256:91cad302580d17e397fadcd20f93521e6ab7bb066f0317a210060303aee28154 \
+    --hash=sha256:09ac27ec0698fcc74fe17fb12a053f0eb43f4b843db53fd2b5c31b867f62bab9 \
+    --hash=sha256:4183695cec1181aad26f4bf5fca01c1668c99b7de251b5d4fed5954aa90e5d0a \
+    --hash=sha256:26f125630d2c80dcdc5d884941b91bd4cafb0610d75087543e0da92f73149c5e
+EOF
+    PIP_ROOT_USER_ACTION=ignore PIP_DISABLE_PIP_VERSION_CHECK=1 python3 -m pip install -q --break-system-packages \
+      --no-deps --only-binary=:all: --require-hashes --no-cache-dir -r "$D/tmp/requirements.txt" >"$D/tmp/pip.log" 2>&1 \
+      || { echo "Couldn't install whisper.cpp: $(tail -c 300 "$D/tmp/pip.log")"; exit 1; }
+    python3 -I -c 'import pywhispercpp.model' >"$D/tmp/import.log" 2>&1 \
+      || { echo "whisper.cpp doesn't start: $(tail -c 300 "$D/tmp/import.log")"; exit 1; }
+    echo "$VERSION" > "$D/engine-ok"
+    echo "OK"
+    ;;
+  model)
+    case "${2:-}" in tiny|base|small) ;; *) echo "Bad model name."; exit 2 ;; esac
+    url="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$2.bin"
+    f="$D/models/ggml-$2.bin"
+    if [ -s "$f" ]; then echo "OK"; exit 0; fi
+    # Hugging Face answers the address with a redirect to its file servers; that first answer (no -L) carries the
+    # file's SHA-256 (x-linked-etag) and size (x-linked-size)
+    curl -sSI --retry 3 --retry-delay 2 "$url" >"$D/tmp/head.txt" 2>"$D/tmp/curl.err" \
+      || { echo "Couldn't reach Hugging Face: $(tail -c 300 "$D/tmp/curl.err")"; exit 1; }
+    sha=$(tr -d '\r' <"$D/tmp/head.txt" | awk 'tolower($1)=="x-linked-etag:" {print $2}' | tr -d '"' | tail -1)
+    size=$(tr -d '\r' <"$D/tmp/head.txt" | awk 'tolower($1)=="x-linked-size:" {print $2}' | tail -1)
+    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "Hugging Face didn't give the model's checksum, so it wasn't downloaded. Try again later."; exit 1; }
+    # (for the download's progress in Settings)
+    if [[ "$size" =~ ^[0-9]+$ ]]; then echo "$size" > "$D/models/ggml-$2.size"; fi
+    fetch "$url" "$sha" "$f.part" || exit 1
+    mv "$f.part" "$f" || { echo "Couldn't put the model in place."; exit 1; }
+    rm -f "$D/models/ggml-$2.size"
+    echo "OK"
+    ;;
+  *) echo "usage: whisper-get engine|model <tiny|base|small>" >&2; exit 2 ;;
+esac
