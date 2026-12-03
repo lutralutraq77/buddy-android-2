@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Another agent carries a chat on when its agent reaches its plan's limit (issue #32): see Fallback.java. -->
+<resources>
+    <!-- Settings → Agents: the row and the sheet's title. -->
+    <string name="fallback_setting">When an agent reaches its limit</string>
+    <string name="fallback_info">When an agent\'s plan runs out (its 5-hour, weekly or monthly limit, not a short wait), Buddy can hand the chat to the next agent below. It gets the conversation so far and what was already done, and is told not to do any of it again. Approvals work as always.</string>
+    <string name="fallback_mode_stop">Stop and tell me</string>
+    <string name="fallback_mode_ask">Ask to continue with another agent</string>
+    <string name="fallback_mode_continue">Continue with another agent</string>
+    <string name="fallback_order">Continue with, in this order</string>
+    <string name="fallback_order_none">Set up another agent first: there\'s no other one to continue with.</string>
+    <string name="fallback_move_up">Move up</string>
+    <string name="fallback_move_down">Move down</string>
+    <string name="fallback_remove">Don\'t continue with this agent</string>
+    <string name="fallback_use">Continue with this agent again</string>
+    <string name="fallback_off">Not used</string>
+    <string name="fallback_limited">Reached its limit, skipped until it resets</string>
+    <!-- When the limit resets: %1$s = a time, e.g. 15:00 or Fri 09:00. -->
+    <string name="fallback_reset_at">resets at %1$s</string>
+    <!-- When the limit resets, as the agent wrote it: %1$s = e.g. 3pm (Europe/Berlin). -->
+    <string name="fallback_reset_text">resets %1$s</string>
+    <!-- The card in the chat. %1$s = the agent that stopped, %2$s = the next agent. -->
+    <string name="fallback_card">%1$s reached its limit. Continue with %2$s?</string>
+    <!-- %1$s = the agent that stopped, %2$s = fallback_reset_at or fallback_reset_text, %3$s = the next agent. -->
+    <string name="fallback_card_reset">%1$s reached its limit (%2$s). Continue with %3$s?</string>
+    <string name="fallback_card_info">%1$s gets the conversation and your last request, with what was already done so it isn\'t done twice.</string>
+    <string name="fallback_continue">Continue</string>
+    <string name="fallback_not_now">Not now</string>
+    <!-- The line in the chat. %1$s = the agent that stopped, %2$s = the one that goes on. -->
+    <string name="fallback_line">%1$s reached its limit — continuing with %2$s</string>
+    <string name="fallback_none_left">%1$s reached its limit, and no other agent is free to continue. Set one up or change the order in Settings → Agents.</string>
+    <!-- %1$s = the agent, %2$s = fallback_reset_at. -->
+    <string name="fallback_stopped_reset">%1$s\'s limit %2$s.</string>
+</resources>
