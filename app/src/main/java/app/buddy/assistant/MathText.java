@@ -402,6 +402,7 @@ final class MathText {
         final Out o = new Out();
         int pos;
         boolean spaceNext; // after sin, ∑ᵢ, \text{…}: a space if a word follows
+        boolean afterFrac; // after a/b: a space if a factor follows (a/b x: a/bx would read as a over bx)
 
         Conv(String s, int depth, boolean compact, boolean upright) {
             if (depth > 60) throw new IllegalStateException("too deep");
@@ -443,6 +444,10 @@ final class MathText {
                             && !REL.containsKey(peekName()))) {
                         o.b.append(' ');
                     }
+                }
+                if (afterFrac && !Character.isWhitespace(c)) {
+                    afterFrac = false;
+                    if (factorNext() && o.b.charAt(o.b.length() - 1) != ' ') o.b.append(' ');
                 }
                 if (c == '\\') {
                     command();
@@ -492,6 +497,24 @@ final class MathText {
                     if (!upright && ((cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z'))) o.run(ITALIC, from);
                 }
             }
+        }
+
+        /** Commands that aren't a factor of what's before them: closing brackets, spaces and layout. */
+        private static final java.util.Set<String> NO_FACTOR = new java.util.HashSet<>(java.util.Arrays.asList(("right end middle "
+                + "over choose bigr Bigr biggr Biggr rangle rvert rVert rfloor rceil rbrace rbrack vert Vert quad qquad enspace "
+                + "thinspace displaystyle textstyle limits nolimits nonumber notag label tag hline prime").split(" ")));
+
+        /** What's at pos multiplies what's before it: a letter, a number, an opening bracket, \alpha, \sqrt… */
+        boolean factorNext() {
+            char c = s.charAt(pos);
+            if (c != '\\') return Character.isLetterOrDigit(c) || c == '(' || c == '[' || c == '{';
+            String name = peekName();
+            if (name.isEmpty()) return s.startsWith("\\{", pos);
+            if (BIN.containsKey(name) || REL.containsKey(name) || NO_FACTOR.contains(name)) return false;
+            int k = pos + 1 + name.length(); // the text (or bracket) it's about
+            if (name.startsWith("text") || name.equals("mbox")) return !s.startsWith("{ ", k);
+            if (name.matches("[bB]igg?")) return k < n && "([\\".indexOf(s.charAt(k)) >= 0 && !s.startsWith("\\}", k);
+            return true;
         }
 
         String peekName() {
@@ -983,6 +1006,7 @@ final class MathText {
             int de = o.b.length();
             if (wrapB) o.b.append(')');
             if (!compact && ne > ns && de > ds) o.runs.add(new int[]{FRAC, start, o.b.length(), ns, ne, ds, de});
+            afterFrac = true;
         }
 
         void sqrt(String index, Out a) {

@@ -243,7 +243,7 @@ public class McpServersActivity extends Screen {
     private void showTools(LinearLayout into, JSONArray list) {
         into.removeAllViews();
         if (list.length() == 0) return;
-        into.addView(sectionLabel(this, getString(R.string.mcp_tools_count, list.length())));
+        into.addView(sheetLabel(this, getString(R.string.mcp_tools_count, list.length())));
         for (int i = 0; i < list.length(); i++) {
             JSONObject t = list.optJSONObject(i);
             if (t == null) continue;

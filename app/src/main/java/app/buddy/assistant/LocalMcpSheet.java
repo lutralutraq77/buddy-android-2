@@ -92,7 +92,7 @@ final class LocalMcpSheet {
         c.addView(text(a, a.getString(R.string.mcp_local_install_info), 12, MUTED), gap(a, 4));
 
         // how it runs
-        c.addView(sectionLabel(a, a.getString(R.string.mcp_local_mode)), gap(a, 16));
+        c.addView(sheetLabel(a, a.getString(R.string.mcp_local_mode)), gap(a, 16));
         final String[] mode = {adding ? LocalMcp.BY_AGENT : s.mode};
         final LinearLayout modeBox = column(a);
         c.addView(modeBox, gap(a, 6));
@@ -110,7 +110,7 @@ final class LocalMcpSheet {
         paintMode[0].run();
 
         // its variables: a value is never shown again, an empty one keeps what's saved
-        c.addView(sectionLabel(a, a.getString(R.string.mcp_local_env)), gap(a, 16));
+        c.addView(sheetLabel(a, a.getString(R.string.mcp_local_env)), gap(a, 16));
         c.addView(text(a, a.getString(R.string.mcp_local_env_info), 12, MUTED), gap(a, 4));
         final LinearLayout envBox = column(a);
         c.addView(envBox, full());
@@ -133,7 +133,7 @@ final class LocalMcpSheet {
         final TextView status = text(a, "", 13, MUTED);
         status.setVisibility(View.GONE);
         c.addView(status, gap(a, 12));
-        final TextView outLabel = sectionLabel(a, a.getString(R.string.mcp_local_output));
+        final TextView outLabel = sheetLabel(a, a.getString(R.string.mcp_local_output));
         outLabel.setVisibility(View.GONE);
         c.addView(outLabel, gap(a, 10));
         final TextView output = codeText(a);
@@ -396,7 +396,7 @@ final class LocalMcpSheet {
     private static void paintStatus(Activity a, LinearLayout box, McpServers.S s) {
         box.removeAllViews();
         if (s == null || !s.kept() || McpServers.find(s.id) != s) return;
-        box.addView(sectionLabel(a, a.getString(R.string.mcp_local_status)));
+        box.addView(sheetLabel(a, a.getString(R.string.mcp_local_status)));
         String st = LocalMcp.state(s.id);
         LinearLayout line = row(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -420,7 +420,7 @@ final class LocalMcpSheet {
             }
             box.addView(buttons, gap(a, 8));
         }
-        box.addView(sectionLabel(a, a.getString(R.string.mcp_local_last_lines)), gap(a, 10));
+        box.addView(sheetLabel(a, a.getString(R.string.mcp_local_last_lines)), gap(a, 10));
         List<String> log = LocalMcp.log(s.id);
         TextView lines = codeText(a);
         lines.setText(log.isEmpty() ? a.getString(R.string.mcp_local_no_lines)
@@ -486,7 +486,7 @@ final class LocalMcpSheet {
     private static void showTools(Activity a, LinearLayout into, JSONArray list) {
         into.removeAllViews();
         if (list.length() == 0) return;
-        into.addView(sectionLabel(a, a.getString(R.string.mcp_tools_count, list.length())));
+        into.addView(sheetLabel(a, a.getString(R.string.mcp_tools_count, list.length())));
         for (int i = 0; i < list.length(); i++) {
             JSONObject t = list.optJSONObject(i);
             if (t == null) continue;

@@ -679,7 +679,7 @@ final class Prefs {
         sp(c).edit().putBoolean("accent_wallpaper", true).apply();
     }
 
-    /** Surface style: "warm", "neutral" or "black" (black applies in dark mode only). */
+    /** Surface style: "adwaita", "warm", "neutral" or "black" (black applies in dark mode only). */
     static String surface(Context c) {
         return sp(c).getString("surface", Theme.DEFAULT_SURFACE);
     }

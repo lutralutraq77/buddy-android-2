@@ -60,6 +60,17 @@ public class MathTextTest {
         tex("\\frac{1}{2}", "¹⁄₂");
         tex("\\frac{a}{b}", "a/b");
         tex("\\frac{x+1}{x-1}", "(x + 1)/(x − 1)");
+        // (a factor after a fraction isn't part of its denominator)
+        tex("\\frac{a}{b}x", "a/b x");
+        tex("\\frac{d}{dx} f(x)", "d/dx f(x)");
+        tex("\\frac{a}{b}(x + 1)", "a/b (x + 1)");
+        tex("\\frac{a}{b}\\left(x + 1\\right)", "a/b (x + 1)");
+        tex("\\frac{a}{b}\\alpha \\frac{c}{d}\\sqrt{2}", "a/b α c/d √2");
+        tex("\\frac{a}{b}\\,x + \\frac{a}{b}\\quad y", "a/b\u2009x + a/b\u2003y");
+        tex("\\frac{a}{b}\\ln x + \\frac{a}{b}\\sum_i x_i", "a/b ln x + a/b ∑ᵢ xᵢ");
+        tex("\\frac{a}{b} = \\frac{a}{b}, \\left[\\frac{a}{b}\\right]", "a/b = a/b, [a/b]");
+        tex("e^{\\frac{a}{b}x}", "e^(a/b x)");
+        tex("\\frac{1}{2}mv^2", "¹⁄₂mv²");
         tex("\\sqrt{2}", "√2");
         tex("\\sqrt[3]{x}", "∛x");
         tex("\\sqrt[n]{x+1}", "ⁿ√(x + 1)");

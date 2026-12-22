@@ -74,7 +74,7 @@ final class FallbackUi {
             });
             c.addView(r, full());
         }
-        c.addView(sectionLabel(a, a.getString(R.string.fallback_order)));
+        c.addView(sheetLabel(a, a.getString(R.string.fallback_order)));
         LinearLayout list = column(a);
         c.addView(list, full());
         orderRows(a, list, !Fallback.STOP.equals(mode));

@@ -3,7 +3,7 @@
     <!-- Voice input and output that run on the phone itself (WhisperDictation, ESpeak). -->
 
     <!-- Settings → Voice → Voice input: the option that runs whisper.cpp on the phone. Short: one of four segments. -->
-    <string name="setup_voice_onphone">On this phone</string>
+    <string name="setup_voice_onphone">Whisper</string>
     <string name="setup_voice_input_onphone">Whisper (whisper.cpp) runs in Buddy\'s Linux on this phone: no account, nothing leaves the phone, and it works offline once the model is downloaded. Works without Google\'s speech recognition. The words appear when you pause.</string>
     <string name="whisper_model">Speech model</string>
     <string name="whisper_note_tiny">Tiny: fastest, but it gets more words wrong.</string>

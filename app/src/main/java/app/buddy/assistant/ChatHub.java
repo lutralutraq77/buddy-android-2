@@ -1380,7 +1380,7 @@ final class ChatHub {
         ses.lastEventAt = SystemClock.elapsedRealtime();
         String type = ev.optString("type");
         Fallback.onEvent(ses, type, ev); // (its errors and usage: did it end on its plan's limit?)
-        if (!ses.running &&(("system".equals(type) && !"model".equals(ev.optString("subtype"))) || "assistant".equals(type))) startRun(ses);
+        if (!ses.running && (("system".equals(type) && !"model".equals(ev.optString("subtype"))) || "assistant".equals(type))) startRun(ses);
         switch (type) {
             case "system":
                 if ("model".equals(ev.optString("subtype"))) { // Codex, after its turn (see buddy-run)

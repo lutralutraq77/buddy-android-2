@@ -14,7 +14,7 @@
     <string name="mcp_local_env_add">Add a variable</string>
     <string name="mcp_local_env_remove">Remove this variable</string>
     <string name="mcp_local_env_bad">Variable names are letters, digits and _, and don\'t start with a digit: %1$s</string>
-    <string name="mcp_local_cwd_hint">Working folder in Buddy\'s Linux (optional)</string>
+    <string name="mcp_local_cwd_hint">Working folder (optional)</string>
     <string name="mcp_local_cwd_bad">The working folder is a full path, starting with /.</string>
     <string name="mcp_local_install_hint">Install command, run once (optional)</string>
     <string name="mcp_local_install_info">For example npm i -g …, pip install … or apk add …. It runs in Buddy\'s Linux before the first test, and again when you change it.</string>

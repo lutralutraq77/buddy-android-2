@@ -13,7 +13,7 @@ import android.view.Window;
  */
 final class Theme {
     static final String[][] ACCENTS = {
-            {"#D97757", "Coral"}, {"#3584E4", "Ocean"}, // Ocean: GNOME's blue {"#3FB98A", "Mint"},
+            {"#D97757", "Coral"}, {"#3584E4", "Ocean"} /* (GNOME's blue) */, {"#3FB98A", "Mint"},
             {"#9A7CFF", "Violet"}, {"#E5678F", "Rose"}, {"#E0A43A", "Amber"},
     };
     static final String[][] SURFACES = {{"adwaita", "Adwaita"}, {"warm", "Warm"}, {"neutral", "Neutral"}, {"black", "Black"}};

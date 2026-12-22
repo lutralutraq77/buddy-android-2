@@ -335,6 +335,13 @@ final class Ui {
         return t;
     }
 
+    /** {@link #sectionLabel} in a bottom sheet, whose padding is around it already: in line with what's under it. */
+    static TextView sheetLabel(Context c, String s) {
+        TextView t = sectionLabel(c, s);
+        t.setPaddingRelative(0, dp(c, 8), 0, dp(c, ADW ? 4 : 2));
+        return t;
+    }
+
     /** A screen's large title (34sp, tight), as on Chats and Settings. */
     static TextView largeTitle(Context c, String s) {
         TextView t = text(c, s, ADW ? 30 : 34, TEXT);
@@ -668,15 +675,19 @@ final class Ui {
      */
     static LinearLayout segmented(Context c, String[][] options, String selected, boolean monoLabels, Pick l,
                                   java.util.Set<String> disabled, Pick whyNot) {
-        LinearLayout box = row(c);
+        // more than five wouldn't fit side by side (their labels were cut off): two rows, filled evenly
+        int perRow = options.length > 5 ? (options.length + 1) / 2 : options.length;
+        LinearLayout box = perRow < options.length ? column(c) : row(c), line = box;
         box.setPaddingRelative(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
         box.setBackground(rounded(c, BG, 14));
-        for (String[] o : options) {
+        for (int i = 0; i < options.length; i++) {
+            final String[] o = options[i];
+            if (perRow < options.length && i % perRow == 0) box.addView(line = row(c), full());
             boolean on = o[0].equals(selected);
             TextView t = text(c, o[1], 14, on ? TEXT : MUTED);
             t.setTypeface(monoLabels ? mono(c, on ? 600 : 400) : sans(c, on ? 600 : 500));
             t.setGravity(Gravity.CENTER);
-            int side = dp(c, options.length > 4 ? 4 : 10);
+            int side = dp(c, perRow > 3 ? 4 : 10);
             t.setPaddingRelative(side, dp(c, 8), side, dp(c, 8));
             // one line; a label too long for its segment (often a translation) shrinks instead of wrapping
             t.setMaxLines(1);
@@ -690,7 +701,10 @@ final class Ui {
                     if (whyNot != null) whyNot.onPick(o[0]);
                 } else if (!on) l.onPick(o[0]);
             });
-            box.addView(t, weight1());
+            line.addView(t, weight1());
+        }
+        for (int i = options.length; perRow < options.length && i % perRow != 0; i++) { // (the last row's empty places)
+            line.addView(new View(c), new LinearLayout.LayoutParams(0, 0, 1));
         }
         return box;
     }
@@ -1312,8 +1326,22 @@ final class Ui {
             if (run[0] != MathText.FRAC || run.length < 7 || run[1] < coveredTo) continue;
             CharSequence num = out.subSequence(a + run[3], a + run[4]), den = out.subSequence(a + run[5], a + run[6]);
             if (num.toString().indexOf('\n') >= 0 || den.toString().indexOf('\n') >= 0) continue;
+            // (its parts have the styles now; one left on the text it replaces would split it, and Android draws a
+            // replacement once for each piece: the whole fraction over and over)
+            clearStyles(out, a + run[1], a + run[2]);
             out.setSpan(new FractionSpan(num, den), a + run[1], a + run[2], x);
             coveredTo = run[2];
+        }
+    }
+
+    /** Takes the styles that start or end inside from..to off that part; what they style outside it stays styled. */
+    private static void clearStyles(android.text.SpannableStringBuilder out, int from, int to) {
+        for (android.text.style.MetricAffectingSpan p : out.getSpans(from, to, android.text.style.MetricAffectingSpan.class)) {
+            int s = out.getSpanStart(p), e = out.getSpanEnd(p), flags = out.getSpanFlags(p);
+            if (e <= from || s >= to || s <= from && e >= to) continue; // (beside it, or over all of it)
+            out.removeSpan(p);
+            if (s < from) out.setSpan(p, s, from, flags);
+            else if (e > to) out.setSpan(p, to, e, flags);
         }
     }
 
@@ -2059,8 +2087,9 @@ final class Ui {
         toast(a, message, a.getString(R.string.headerbar_undo), undo, commit);
     }
 
-    /** Marks the bottom nav, so a toast keeps above it. */
+    /** Mark the bottom nav and a screen's floating button, so a toast keeps above them. */
     private static final String NAV_TAG = "ui.bottom_nav";
+    static final String FAB_TAG = "ui.fab";
 
     private static final class ToastBox implements android.app.Application.ActivityLifecycleCallbacks {
         private final Activity a;
@@ -2143,17 +2172,19 @@ final class Ui {
             MAIN.postDelayed(timeout, ms);
         }
 
-        /** Above the keyboard, the system's bars and the bottom nav, whichever reaches highest. */
+        /** Above the keyboard, the system's bars, the bottom nav and the floating button, whichever reaches highest. */
         private void place() {
             int lift = 0;
             android.view.WindowInsets wi = parent.getRootWindowInsets();
             if (wi != null) lift = wi.getInsets(android.view.WindowInsets.Type.ime() | android.view.WindowInsets.Type.systemBars()).bottom;
-            View nav = parent.findViewWithTag(NAV_TAG);
-            if (nav != null && nav.isShown() && nav.getHeight() > 0) {
+            for (String tag : new String[]{NAV_TAG, FAB_TAG}) {
+                View v = parent.findViewWithTag(tag);
+                if (v == null || !v.isShown() || v.getHeight() == 0) continue;
                 int[] at = new int[2], root = new int[2];
-                nav.getLocationInWindow(at);
+                v.getLocationInWindow(at);
                 parent.getLocationInWindow(root);
-                lift = Math.max(lift, root[1] + parent.getHeight() - at[1] - nav.getPaddingTop());
+                // (the nav's own padding is part of the gap; the button's is inside its background)
+                lift = Math.max(lift, root[1] + parent.getHeight() - at[1] - (NAV_TAG.equals(tag) ? v.getPaddingTop() : 0));
             }
             pill.setTranslationY(-(lift + dp(a, 12)));
         }

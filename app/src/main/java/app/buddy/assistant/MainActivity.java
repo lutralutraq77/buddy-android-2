@@ -71,6 +71,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         fab.setPaddingRelative(dp(this, 18), 0, dp(this, 22), 0);
         fab.setBackground(rounded(this, ACCENT, 20));
         fab.setElevation(dp(this, 8));
+        fab.setTag(FAB_TAG); // (a toast keeps above it)
         fab.addView(icon(this, R.drawable.ms_add, ON_ACCENT, 24));
         TextView ft = title(this, getString(R.string.main_new_chat), 15);
         ft.setTextColor(ON_ACCENT);

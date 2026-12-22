@@ -3532,8 +3532,9 @@ final class Bubble implements ChatHub.Listener {
     private void dotAlpha() {
         boolean resting = !touching && (faceRes == R.drawable.bubble_face || faceRes == R.drawable.bubble_face_paused);
         float a = dot() && resting ? 0.5f : 1f;
-        if (face.getAlpha() == a) return;
+        // (cancelled first: after a very short tap the fade to solid hasn't moved the alpha yet, but would still run)
         face.animate().cancel();
+        if (face.getAlpha() == a) return;
         face.animate().alpha(a).setDuration(touching ? 80 : 250).start();
     }
 
