@@ -31,6 +31,8 @@ Notification rules are optional. Buddy reads notifications only if you add a rul
 
 Optional, and off until you connect a watch in Buddy's settings. Questions you ask on the watch, and the answers, pass through the Bangle.js Gadgetbridge app on your phone and Bluetooth. A question goes to the agent you picked, as if you had typed it in Buddy. If you turn on Gadgetbridge's own log, it holds them too, and the key Buddy gave the watch.
 
+When an agent starts navigation, Buddy passes the phone's location to CoMaps on the phone, and uses it to look up an address with Android's address search (on most phones, Google's). The agent gets the distance, time, next turn and street, and the addresses that match what it looked up, but not the phone's coordinates.
+
 ## Data sent to the AI service you choose
 
 The agent runs inside the app and talks directly to its own provider. What you type or say, the attachments you add, the screen content the agent reads, and the notifications your rules pass on are sent to:
@@ -72,6 +74,7 @@ Every permission Buddy asks for, why, and what happens without it:
 - **Exact alarms and start at boot (`SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`):** scheduled tasks run on time, and are set again after a restart. Without exact alarms they run a few minutes late.
 - **Install apps (`REQUEST_INSTALL_PACKAGES`, GitHub version only):** installing a Buddy update when you tap Update, and an app an agent built when you ask it to. Android's installer asks you each time. Without it, you install those yourself.
 - **Internet and network state (`INTERNET`, `ACCESS_NETWORK_STATE`):** to reach the AI service you chose and the downloads above.
+- **CoMaps' navigation data and your location:** asked the first time an agent starts navigation, described under Bangle.js watch. Without the location Buddy can't start a route; without the navigation data it can't tell how far it still is.
 - **Seeing installed apps (`<queries>` for launchable apps):** so agents can open apps by name. Buddy doesn't send the list anywhere except to the AI you chose, when an agent asks for it.
 
 ## Children

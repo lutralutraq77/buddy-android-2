@@ -856,6 +856,7 @@
     <string name="hub_tool_device_status">Checking the phone</string>
     <string name="hub_tool_take_photo">Opening the camera</string>
     <string name="hub_tool_location">Getting the location</string>
+    <string name="hub_tool_navigation">Using CoMaps</string>
     <string name="hub_tool_notifications">Reading notifications</string>
     <string name="hub_tool_media">Media controls</string>
     <string name="hub_tool_calendar_events">Reading the calendar</string>
@@ -2545,6 +2546,8 @@
     <string name="tool_set_timer_info">Starts a timer in the Clock app</string>
     <string name="tool_take_photo">Take a photo</string>
     <string name="tool_take_photo_info">Opens the camera; you take the photo</string>
+    <string name="tool_navigation">Directions</string>
+    <string name="tool_navigation_info">Starts, checks and stops navigation in CoMaps</string>
     <string name="tool_notify">Status line</string>
     <string name="tool_notify_info">Shows a short line in the bubble while an agent works</string>
     <string name="tool_confirm">Ask for your OK</string>

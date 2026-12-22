@@ -43,6 +43,7 @@ Buddy is [Apache-2.0](LICENSE). By opening a pull request with a translation you
 | `.../ChatHub.java`, `Sessions.java` | Chat state shared by the app and the bubble |
 | `.../Rules.java`, `RulesActivity.java`, `NotificationWatcher.java`, `Triggers.java`, `Waiting.java`, `WaitingActivity.java` | Notification rules: the rules and their screen, notification access, the runs they start, and the replies waiting for your OK |
 | `.../Watch.java`, `WatchLink.java`, `WatchActivity.java` | Questions from a Bangle.js watch through Gadgetbridge, the lines written to it, and the screen that connects it |
+| `.../Navigation.java`, `MapLink.java` | Directions in CoMaps |
 | `.../Ui.java`, `Theme.java` | Components and the light/dark/accent theme |
 | `.../Linux.java` | Buddy's Linux: downloads Alpine and runs commands through proot |
 | `.../Helper.java` | Runs `buddy-run` inside Linux and keeps its files up to date |

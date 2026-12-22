@@ -44,11 +44,11 @@ final class PhoneTools {
     static final java.util.Set<String> NAMES = new java.util.HashSet<>(java.util.Arrays.asList(
             "clipboard_read", "clipboard_write", "set_alarm", "set_timer", "share", "save_to_downloads", "device_status",
             "take_photo", "location", "notifications", "media", "calendar_events", "add_calendar_event", "call_log",
-            "sms_list"));
+            "sms_list", "navigation"));
     /** Not in a notification rule's run: they read the user's things or send something out. */
     private static final java.util.Set<String> NOT_IN_RULES = new java.util.HashSet<>(java.util.Arrays.asList(
             "clipboard_read", "share", "save_to_downloads", "take_photo", "location", "notifications", "calendar_events",
-            "call_log", "sms_list"));
+            "call_log", "sms_list", "navigation"));
 
     private final BuddyService svc;
 
@@ -111,6 +111,18 @@ final class PhoneTools {
                 "title", "start"));
         t.put(Tools.tool("location", "The phone's current location: latitude, longitude, accuracy and the address "
                 + "when known. Buddy asks the user first, every time.", Tools.props()));
+        t.put(Tools.tool("navigation", "Directions in CoMaps, the offline maps app on the phone. start plans the route from "
+                + "where the phone is and starts turn-by-turn navigation on the user's screen; give lat and lon when you know "
+                + "them, or an address in to. status says how far it still is and the next turn, also while the phone is "
+                + "locked. stop ends it. For a kind of place (\"a pharmacy near me\"), open_url cm://search?query=pharmacy and "
+                + "read_screen lists the nearest; tap the one to go to, then its route button and Start. If the user has a "
+                + "Bangle.js watch, it shows the turns by itself.",
+                Tools.props().put("action", Tools.enumProp("start", "status", "stop"))
+                        .put("to", Tools.strProp("For start: the address, or the place's name with lat and lon"))
+                        .put("lat", new JSONObject().put("type", "number").put("description", "For start: the destination's latitude"))
+                        .put("lon", new JSONObject().put("type", "number").put("description", "For start: the destination's longitude"))
+                        .put("mode", Tools.enumProp("walk", "bike", "drive")),
+                "action"));
         // issue #39: read only, off until the user turns them on (Settings → Tools and connections → Tools)
         t.put(Tools.tool("call_log", "Recent calls, newest first: who (the contact's name when saved), number, "
                         + "incoming / outgoing / missed / rejected, date and time, and how long.",
@@ -143,6 +155,7 @@ final class PhoneTools {
             case "device_status": return text(deviceStatus());
             case "take_photo": return takePhoto(a.optString("why"));
             case "location": return text(location());
+            case "navigation": return text(new Navigation(svc).call(a));
             case "notifications": return text(notifications(a.optString("app")));
             case "media": return text(media(a.getString("action"), a.optInt("volume", -1)));
             case "calendar_events": return text(calendarEvents(a.optString("from"), a.optInt("days", 1)));

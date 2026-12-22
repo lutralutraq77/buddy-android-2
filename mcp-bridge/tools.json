@@ -1287,6 +1287,46 @@
     }
   },
   {
+    "name": "navigation",
+    "description": "Directions in CoMaps, the offline maps app on the phone. start plans the route from where the phone is and starts turn-by-turn navigation on the user's screen; give lat and lon when you know them, or an address in to. status says how far it still is and the next turn, also while the phone is locked. stop ends it. For a kind of place (\"a pharmacy near me\"), open_url cm://search?query=pharmacy and read_screen lists the nearest; tap the one to go to, then its route button and Start. If the user has a Bangle.js watch, it shows the turns by itself.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "status",
+            "stop"
+          ]
+        },
+        "to": {
+          "type": "string",
+          "description": "For start: the address, or the place's name with lat and lon"
+        },
+        "lat": {
+          "type": "number",
+          "description": "For start: the destination's latitude"
+        },
+        "lon": {
+          "type": "number",
+          "description": "For start: the destination's longitude"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "walk",
+            "bike",
+            "drive"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
     "name": "browser_open",
     "description": "Open a web page in Buddy's background browser (a separate browser the user can watch in this chat; it doesn't use the phone's screen). Returns the page as text, like browser_read.",
     "inputSchema": {

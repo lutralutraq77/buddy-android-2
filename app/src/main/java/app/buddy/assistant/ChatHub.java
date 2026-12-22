@@ -2147,6 +2147,7 @@ final class ChatHub {
             case "device_status": return BuddyApp.str(R.string.hub_tool_device_status);
             case "take_photo": return BuddyApp.str(R.string.hub_tool_take_photo);
             case "location": return BuddyApp.str(R.string.hub_tool_location);
+            case "navigation": return BuddyApp.str(R.string.hub_tool_navigation);
             case "notifications": return BuddyApp.str(R.string.hub_tool_notifications);
             case "media": return BuddyApp.str(R.string.hub_tool_media);
             case "calendar_events": return BuddyApp.str(R.string.hub_tool_calendar_events);

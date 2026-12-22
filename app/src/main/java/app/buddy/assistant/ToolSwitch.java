@@ -31,7 +31,7 @@ final class ToolSwitch {
                     "wait_for_install", "update_buddy"},
             {"info", "device_status", "notifications", "reply_notification", "location", "calendar_events",
                     "add_calendar_event", "media", "clipboard_read", "clipboard_write", "call_log", "sms_list"},
-            {"quick", "set_alarm", "set_timer", "take_photo", "notify"},
+            {"quick", "set_alarm", "set_timer", "take_photo", "navigation", "notify"},
             {"talk", "confirm", "ask"},
             {"browser", "browser_open", "browser_read", "browser_click", "browser_type", "browser_scroll",
                     "browser_back", "browser_screenshot", "browser_tabs"},
