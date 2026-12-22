@@ -1509,6 +1509,12 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
                 : getResources().getQuantityString(R.plurals.web_row_paired, paired, paired), WebDevices.on(this), OtherDevicesActivity.class);
         od.setPaddingRelative(dp(this, 16), dp(this, 10), dp(this, 16), dp(this, 10));
         ex.addView(od, full());
+        ex.addView(divider(), lineParams());
+        boolean watch = Prefs.watchConnected(this);
+        View wa = navRow(R.drawable.ms_watch, getString(R.string.watch_title), getString(watch ? R.string.watch_connected
+                : R.string.watch_row), watch, WatchActivity.class);
+        wa.setPaddingRelative(dp(this, 16), dp(this, 10), dp(this, 16), dp(this, 10));
+        ex.addView(wa, full());
         addCard(ex);
     }
 

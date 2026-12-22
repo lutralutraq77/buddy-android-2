@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A square watch with its strap, drawn to match the Material Symbols icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="64" android:fillColor="#00000000" android:strokeLineJoin="round"
+        android:pathData="M300,270H660Q710,270 710,320V640Q710,690 660,690H300Q250,690 250,640V320Q250,270 300,270Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="64" android:fillColor="#00000000" android:strokeLineJoin="round"
+        android:pathData="M345,270L375,120H585L615,270M345,690L375,840H585L615,690M480,390V490H560" />
+</vector>

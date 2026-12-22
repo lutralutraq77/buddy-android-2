@@ -856,6 +856,7 @@
     <string name="hub_tool_device_status">Checking the phone</string>
     <string name="hub_tool_take_photo">Opening the camera</string>
     <string name="hub_tool_location">Getting the location</string>
+    <string name="hub_tool_navigation">Using CoMaps</string>
     <string name="hub_tool_notifications">Reading notifications</string>
     <string name="hub_tool_media">Media controls</string>
     <string name="hub_tool_calendar_events">Reading the calendar</string>
@@ -2545,6 +2546,8 @@
     <string name="tool_set_timer_info">Starts a timer in the Clock app</string>
     <string name="tool_take_photo">Take a photo</string>
     <string name="tool_take_photo_info">Opens the camera; you take the photo</string>
+    <string name="tool_navigation">Directions</string>
+    <string name="tool_navigation_info">Starts, checks and stops navigation in CoMaps</string>
     <string name="tool_notify">Status line</string>
     <string name="tool_notify_info">Shows a short line in the bubble while an agent works</string>
     <string name="tool_confirm">Ask for your OK</string>
@@ -2651,6 +2654,30 @@
         <item quantity="other">%d routines</item>
     </plurals>
 
+    <!-- Settings → Bangle.js watch (see Watch) -->
+    <string name="watch_title">Bangle.js watch</string>
+    <string name="watch_row">Ask Buddy from your wrist</string>
+    <string name="watch_intro">Ask questions with the Ask AI app on a Bangle.js 2 and read the answers there. Bangle.js Gadgetbridge on this phone carries them. No API key needed: the agent below answers, as in any chat.</string>
+    <string name="watch_not_connected">Not connected</string>
+    <string name="watch_connecting">Waiting for the watch…</string>
+    <string name="watch_connected">Connected</string>
+    <string name="watch_before">First turn on Allow Intents in Gadgetbridge’s settings for the watch, and check that the watch is connected there.</string>
+    <string name="watch_ready">Open Ask AI on the watch and ask something.</string>
+    <string name="watch_no_gadgetbridge">Bangle.js Gadgetbridge isn’t installed on this phone. The ordinary Gadgetbridge doesn’t work for this.</string>
+    <string name="watch_silent">The watch didn’t answer. Check that Gadgetbridge shows it as connected, that Allow Intents is on in Gadgetbridge’s settings for it, and that the watch has the Android Integration app. Then try again.</string>
+    <string name="watch_no_app">Ask AI isn’t on the watch yet. Install version %1$s or newer, then tap Connect again.</string>
+    <string name="watch_old_app">The watch has Ask AI %1$s. Buddy needs version %2$s or newer: update it, then tap Connect again.</string>
+    <string name="watch_connect">Connect the watch</string>
+    <string name="watch_connect_again">Connect again</string>
+    <string name="watch_disconnect">Disconnect</string>
+    <string name="watch_agent">Who answers</string>
+    <string name="watch_agent_info">A smaller model answers sooner.</string>
+    <string name="watch_model_default">The agent’s own default</string>
+    <string name="watch_safety">Each new question is a chat in Buddy, and a follow-up goes on in it. The agent can use the phone as in any chat, but without Linux tools, and approvals still wait for you here on the phone. If the watch isn’t there for an answer, you get it as a notification.</string>
+    <string name="watch_still_working">Buddy is still working on your last question.</string>
+    <string name="watch_chat_deleted">The chat was deleted on the phone.</string>
+    <string name="watch_card_waits">Waiting for you on the phone</string>
+    <string name="watch_unlock">Unlock your phone</string>
     <!-- Other devices: chats and approval cards in a browser on another device, over Tailscale (WebDevices). -->
     <string name="web_title">Other devices</string>
     <string name="web_row">Your chats and cards in a browser on your computer</string>

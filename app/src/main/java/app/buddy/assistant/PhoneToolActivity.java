@@ -13,12 +13,12 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * A see-through screen for the phone tools that need Buddy in front: reading the clipboard (Android allows only the
- * app in front), taking a photo with the camera, and asking for the location permission. It does its one thing,
+ * app in front), taking a photo with the camera, and asking for a permission. It does its one thing,
  * hands the result to the waiting tool and closes.
  */
 public class PhoneToolActivity extends Activity {
     static final String CLIPBOARD = "clipboard", PHOTO = "photo", LOCATION_PERMISSION = "location",
-            CALENDAR_PERMISSION = "calendar";
+            CALENDAR_PERMISSION = "calendar", PERMISSION = "permission";
     private static final int REQ = 7;
 
     private static CompletableFuture<Object> pending;
@@ -68,6 +68,8 @@ public class PhoneToolActivity extends Activity {
                     android.Manifest.permission.ACCESS_COARSE_LOCATION}, REQ);
         } else if (CALENDAR_PERMISSION.equals(job)) {
             requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, REQ);
+        } else if (PERMISSION.equals(job)) {
+            requestPermissions(new String[]{getIntent().getStringExtra("arg")}, REQ);
         } else if (!CLIPBOARD.equals(job)) {
             finish(null);
         }

@@ -487,7 +487,7 @@ final class Tools {
             "tap", "long_press", "type_text", "scroll", "swipe", "press", "open_app", "open_url", "do_steps", "collect",
             "find", "take_photo", "set_alarm", "set_timer", "share", "save_to_downloads", "add_calendar_event", "media",
             "reply_notification", "schedule_message", "clipboard_write", "phone_shell", "add_notification_rule", "routine",
-            "run_on_computer"));
+            "run_on_computer", "navigation"));
     /** Of those, the ones that don't change the screen: listed without a picture. */
     private static final java.util.Set<String> UNSEEN = new java.util.HashSet<>(java.util.Arrays.asList(
             "reply_notification", "schedule_message", "clipboard_write", "phone_shell", "add_notification_rule", "run_on_computer"));
@@ -662,7 +662,8 @@ final class Tools {
             String locked = Schedules.awaitUnlock(svc, McpServer.CALLER_CHAT.get(), name);
             if (locked != null) return text(locked);
         }
-        if (SCREEN.contains(name) && !background() && Triggers.locked(svc)) {
+        // (a question from the watch waits for that too)
+        if (SCREEN.contains(name) && !background() && Triggers.locked(svc) && !Watch.awaitUnlock(McpServer.CALLER_CHAT.get())) {
             return text(Browser.available(svc) && !ruleRun()
                     ? "Phone is locked: only notification replies and the background browser work until the user unlocks. "
                     + "For web pages use the browser_* tools; for anything else, tell the user to unlock the phone."
@@ -1055,14 +1056,14 @@ final class Tools {
     private static final java.util.Set<String> WORKER_NO = new java.util.HashSet<>(java.util.Arrays.asList(
             "team", "team_change", "team_start", "schedule_message", "add_notification_rule", "cancel_scheduled", "update_buddy",
             // (what opens on the user's own screen or reaches the user: the installer, the camera, the share sheet)
-            "install_apk", "wait_for_install", "take_photo", "share", "notify", "point_out", "reply_notification"));
+            "install_apk", "wait_for_install", "take_photo", "navigation", "share", "notify", "point_out", "reply_notification"));
 
     /** Not for a helper (see Helpers): what reaches the user, the phone's own settings or a later time. */
     private static final java.util.Set<String> HELPER_NO = new java.util.HashSet<>(java.util.Arrays.asList(
             "team", "team_change", "team_start", "phone_shell", "run_on_computer", "install_apk", "update_buddy", "wait_for_install", "schedule_message",
             "add_notification_rule",
             "cancel_scheduled", "notify", "share", "reply_notification", "point_out", "add_calendar_event", "set_alarm",
-            "set_timer", "take_photo", "clipboard_write", "save_to_downloads"));
+            "set_timer", "take_photo", "navigation", "clipboard_write", "save_to_downloads"));
 
     /** Tools that act on the screen: the point_out marks go first, as the screen is about to change. */
     private static final java.util.Set<String> ACTIONS = new java.util.HashSet<>(java.util.Arrays.asList(

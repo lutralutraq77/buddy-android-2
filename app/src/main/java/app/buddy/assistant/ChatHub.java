@@ -356,6 +356,11 @@ final class ChatHub {
         return send(ses, text, null, prompt, true);
     }
 
+    /** A question from the user's watch (see Watch): the chat shows it as theirs, the agent also gets how it is read there. */
+    String sendFromWatch(Sessions.Session ses, String text, String prompt) {
+        return send(ses, text, null, prompt, false, false);
+    }
+
     /** A helper's one run (see Helpers): the chat shows its task, the agent gets it with the helper's rules. */
     String sendHelper(Sessions.Session ses, String shown, String prompt) {
         return send(ses, shown, null, prompt, false, false);
@@ -1849,7 +1854,8 @@ final class ChatHub {
         ses.carryScheduled = teamGoesOn;
         ses.carryQuiet = teamGoesOn && ses.quietRun;
         ses.carryQuietSaid = teamGoesOn && quiet; // (a quiet run that said "no news": its end isn't told later either)
-        if ((ses.awake || ses.scheduledRun || away) && !quiet && ses.parent.isEmpty() && !teamGoesOn) KeepAwake.notifyEnded(app, ses);
+        if ((ses.awake || ses.scheduledRun || away) && !quiet && ses.parent.isEmpty() && !teamGoesOn
+                && !Watch.takes(ses)) KeepAwake.notifyEnded(app, ses);
         ses.scheduledRun = false;
         ses.quietRun = false;
         ses.quietSaid = false;
@@ -2141,6 +2147,7 @@ final class ChatHub {
             case "device_status": return BuddyApp.str(R.string.hub_tool_device_status);
             case "take_photo": return BuddyApp.str(R.string.hub_tool_take_photo);
             case "location": return BuddyApp.str(R.string.hub_tool_location);
+            case "navigation": return BuddyApp.str(R.string.hub_tool_navigation);
             case "notifications": return BuddyApp.str(R.string.hub_tool_notifications);
             case "media": return BuddyApp.str(R.string.hub_tool_media);
             case "calendar_events": return BuddyApp.str(R.string.hub_tool_calendar_events);
