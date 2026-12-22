@@ -44,6 +44,14 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
     private int waiters;
     private final Object pauseLock = new Object();
     private static final long PAUSE_MAX_MS = 5 * 60_000, PAUSE_WAIT_MS = 45_000;
+    /** When the pause began (elapsed ms, which also counts while the phone sleeps). */
+    private volatile long pausedAt;
+
+    /** Ends a pause whose time ran out while the phone slept: the timer below stands still then, and 5 minutes became more. */
+    private void checkPause() {
+        if (paused && android.os.SystemClock.elapsedRealtime() - pausedAt >= PAUSE_MAX_MS) pauseExpired.run();
+    }
+
     private final Runnable pauseExpired = () -> {
         if (!paused) return;
         // nothing waited for it and no chat is running (a session outside Buddy that had finished): just end it
@@ -90,6 +98,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
         super.onServiceConnected();
         instance = this;
         Prefs.setAccessWanted(this, true); // the user has it on (see restoreAccess)
+        tellApps();
         Theme.load(this);
         orientation = getResources().getConfiguration().orientation;
         Models.set("claude", Prefs.claudeModels(this));
@@ -163,6 +172,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
     private final BroadcastReceiver lockReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
+            checkPause();
             keepAwake.update(); // locked: the screen may sleep; unlocked: a long task keeps it on again
             if (bubble == null) return;
             if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
@@ -546,6 +556,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
             if (acc == null || System.currentTimeMillis() > codeWatchUntil) return;
             String code = null;
             try {
+                forgetScreen();
                 for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                     android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
                     if (r == null) continue;
@@ -581,6 +592,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
             if (p == null || System.currentTimeMillis() > otherUntil) return;
             String code = null;
             try {
+                forgetScreen();
                 for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                     android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
                     if (r == null || getPackageName().contentEquals(String.valueOf(r.getPackageName()))) continue;
@@ -718,6 +730,34 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
         if (types == info.eventTypes) return;
         info.eventTypes = types;
         setServiceInfo(info);
+    }
+
+    /**
+     * Android keeps a copy of the screens Buddy reads and drops the parts that change as apps report it. An app is told
+     * what to report as it starts and as services come and go, and what that copy needs is asked for only once a service
+     * has read a screen. So the apps already running when Buddy's service started, Buddy itself always among them, were
+     * never told: an agent scrolled Buddy's Settings and still read the top of the page. This has them told (main thread).
+     */
+    private void tellApps() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            setCacheEnabled(true); // on already: this passes it on to every app
+            return;
+        }
+        new Thread(() -> { // before Android 13: any read asks for it, and the service's settings, set as they are, pass it on
+            try {
+                getRootInActiveWindow();
+            } catch (Exception ignored) {
+            }
+            main.post(() -> {
+                android.accessibilityservice.AccessibilityServiceInfo info = instance == this ? getServiceInfo() : null;
+                if (info != null) setServiceInfo(info);
+            });
+        }, "tell-apps").start();
+    }
+
+    /** The next look at the screen asks the apps: their word that something changed comes up to half a second late. */
+    void forgetScreen() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) clearCache();
     }
 
     /** The user did something on the screen the agent asked for: the agent re-reads it before acting. */
@@ -904,6 +944,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
         heldInPause = false;
         control.end();
         keepAwake.update();
+        pausedAt = android.os.SystemClock.elapsedRealtime();
         main.postDelayed(pauseExpired, PAUSE_MAX_MS);
         ChatHub hub = ChatHub.get(this);
         Sessions.Session ses = hub.latestRunning();

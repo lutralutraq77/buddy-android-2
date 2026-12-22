@@ -117,14 +117,16 @@ public class AddConnectionActivity extends Screen implements Account.Listener, C
         super.onPause();
     }
 
+    private final Runnable draw = this::render;
+
     @Override
     public void onAccountChanged() {
-        if (!isFinishing() && !isDestroyed()) render();
+        if (!isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     @Override
     public void onConnectionsChanged() {
-        if (!isFinishing() && !isDestroyed()) render();
+        if (!isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     /** The tabs, with the open one marked. picked: the user just chose it, so a screen reader stays on it. */

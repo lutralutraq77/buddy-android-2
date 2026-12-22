@@ -58,8 +58,10 @@ public class SchedulesActivity extends Screen implements ChatHub.Listener {
 
     @Override
     public void onChatsChanged() {
-        render();
+        afterTouch(draw);
     }
+
+    private final Runnable draw = this::render;
 
     @Override
     public void onMessage(Sessions.Session s, Sessions.Msg msg) {

@@ -292,15 +292,21 @@ public class MonitorActivity extends Screen implements ChatHub.MonitorListener {
     public void onMonitor(JSONObject ev) {
         switch (ev.optString("type")) {
             case "buddy_procs":
-                showProcs(ev.optJSONArray("procs"));
+                procs = ev.optJSONArray("procs");
+                afterTouch(drawProcs);
                 break;
             case "buddy_recent":
-                showRecent(ev.optJSONArray("sessions"));
+                recents = ev.optJSONArray("sessions");
+                afterTouch(drawRecent);
                 break;
             default:
                 break;
         }
     }
+
+    /** The last lists that came in (every few seconds), and drawing them. */
+    private JSONArray procs, recents;
+    private final Runnable drawProcs = () -> showProcs(procs), drawRecent = () -> showRecent(recents);
 
     private void showProcs(JSONArray procs) {
         running.removeAllViews();

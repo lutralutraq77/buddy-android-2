@@ -1290,6 +1290,7 @@ final class Tools {
     }
 
     private List<AccessibilityWindowInfo> windows() {
+        svc.forgetScreen(); // what an app shows now, not what Android remembers of it
         int d = display();
         if (d == Display.DEFAULT_DISPLAY) return svc.getWindows();
         List<AccessibilityWindowInfo> l = svc.getWindowsOnAllDisplays().get(d);
@@ -1549,22 +1550,66 @@ final class Tools {
             AccessibilityNodeInfo n = AccessibilityNodeInfo.obtain(lastNodes.get(id));
             // gone since read_screen (a dialog closed, the page changed): say so instead of acting on a stale
             // node, which would also put a pointless approval card in front of the user
-            if (!n.refresh())
+            if (n.refresh()) return n;
+            AccessibilityNodeInfo same = redrawn(n);
+            if (same == null)
                 throw new IllegalArgumentException("Element " + id + " is no longer on screen; the screen changed. "
                         + "Call read_screen again.");
-            return n;
+            return same;
         }
+    }
+
+    /**
+     * The element an app drew again since it was read: some make their views anew whenever anything on the screen changes
+     * (Buddy's chats do with every step), so no element's id lasted until the tap. Only one still in its place whose
+     * label was the only such one on the screen then and is now: of a list's Delete buttons, another row's may have moved
+     * up to where this one was. Null otherwise. It goes through the same checks as any other.
+     */
+    private AccessibilityNodeInfo redrawn(AccessibilityNodeInfo old) {
+        if (empty(old.getText()) && empty(old.getContentDescription())) return null;
+        int then = 0;
+        for (AccessibilityNodeInfo n : lastNodes) if (sameLabel(n, old)) then++;
+        if (then != 1) return null;
+        List<AccessibilityNodeInfo> now = new ArrayList<>();
+        for (AccessibilityWindowInfo w : windows()) if (w.getId() == old.getWindowId()) labelled(w.getRoot(), old, now, 0);
+        if (now.size() != 1) return null;
+        Rect was = new Rect(), is = new Rect();
+        old.getBoundsInScreen(was);
+        now.get(0).getBoundsInScreen(is);
+        return was.equals(is) && now.get(0).isClickable() == old.isClickable() ? now.get(0) : null;
+    }
+
+    private static boolean sameLabel(AccessibilityNodeInfo a, AccessibilityNodeInfo b) {
+        return java.util.Objects.equals(str(a.getPackageName()), str(b.getPackageName()))
+                && java.util.Objects.equals(str(a.getClassName()), str(b.getClassName()))
+                && java.util.Objects.equals(str(a.getText()), str(b.getText()))
+                && java.util.Objects.equals(str(a.getContentDescription()), str(b.getContentDescription()));
+    }
+
+    private static void labelled(AccessibilityNodeInfo n, AccessibilityNodeInfo like, List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 80 || out.size() > 1 || !n.isVisibleToUser()) return;
+        if (sameLabel(n, like)) out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) labelled(n.getChild(i), like, out, depth + 1);
     }
 
     // ------------------------------------------------------------- several steps, waiting, long lists
 
-    /** What the apps on screen show now (Buddy's own windows left out), in reading order. */
+    /**
+     * Is this window Buddy's own, for looking up text on screen? Its screens count as an app's once the user lets agents
+     * tap them (find, wait_for and a step's text found nothing there); the bubble and its cards never do.
+     */
+    private boolean ownWindow(AccessibilityWindowInfo w, AccessibilityNodeInfo root) {
+        return svc.getPackageName().contentEquals(String.valueOf(root.getPackageName()))
+                && (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !Prefs.agentsTapBuddy(svc));
+    }
+
+    /** What the apps on screen show now (Buddy's own windows left out: see ownWindow), in reading order. */
     private List<String> visibleTexts() {
         List<String> out = new ArrayList<>();
         for (AccessibilityWindowInfo w : windows()) {
             if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION && w.getType() != AccessibilityWindowInfo.TYPE_SYSTEM) continue;
             AccessibilityNodeInfo root = w.getRoot();
-            if (root == null || svc.getPackageName().contentEquals(String.valueOf(root.getPackageName()))) continue;
+            if (root == null || ownWindow(w, root)) continue;
             texts(root, out);
         }
         return out;
@@ -1587,7 +1632,7 @@ final class Tools {
         for (AccessibilityWindowInfo w : windows()) {
             if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION && w.getType() != AccessibilityWindowInfo.TYPE_SYSTEM) continue;
             AccessibilityNodeInfo root = w.getRoot();
-            if (root == null || svc.getPackageName().contentEquals(String.valueOf(root.getPackageName()))) continue;
+            if (root == null || ownWindow(w, root)) continue;
             findIn(root, want, best);
             if (best[0] != null) return best[0];
         }
@@ -2108,7 +2153,7 @@ final class Tools {
         for (AccessibilityWindowInfo w : windows()) {
             if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION && w.getType() != AccessibilityWindowInfo.TYPE_SYSTEM) continue;
             AccessibilityNodeInfo root = w.getRoot();
-            if (root == null || svc.getPackageName().contentEquals(String.valueOf(root.getPackageName()))) continue;
+            if (root == null || ownWindow(w, root)) continue;
             allIn(root, want, out, 0);
         }
         // a button whose label is inside it ("Stopwatch" on the tab and on its text) is one thing, not two
@@ -2137,7 +2182,7 @@ final class Tools {
         List<AccessibilityNodeInfo> out = new ArrayList<>();
         for (AccessibilityWindowInfo w : windows()) {
             AccessibilityNodeInfo root = w.getRoot();
-            if (root == null || svc.getPackageName().contentEquals(String.valueOf(root.getPackageName()))) continue;
+            if (root == null || ownWindow(w, root)) continue;
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(id)) if (n.isVisibleToUser()) out.add(n);
         }
         return out;

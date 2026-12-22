@@ -125,14 +125,16 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         super.onPause();
     }
 
+    private final Runnable draw = this::render;
+
     @Override
     public void onRemoteChanged() {
-        if ("tools".equals(page) && !isFinishing() && !isDestroyed()) render();
+        if ("tools".equals(page) && !isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     @Override
     public void onCodexRemoteChanged() {
-        if ("tools".equals(page) && !isFinishing() && !isDestroyed()) render();
+        if ("tools".equals(page) && !isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     /** The browser's state as last shown: its tabs change often, and only the state matters here. */
@@ -143,23 +145,23 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         String now = Browser.state + Browser.detail;
         // (only the page that shows the browser: on the others nothing of it is drawn, and browserShown stays unset)
         if (!"background".equals(page) || now.equals(browserShown) || isFinishing() || isDestroyed()) return;
-        render();
+        afterTouch(draw);
     }
 
     /** A connection's check ended or OpenRouter said its balance: the Agents and models page shows both. */
     @Override
     public void onConnectionsChanged() {
-        if ("agents".equals(page) && !isFinishing() && !isDestroyed()) render();
+        if ("agents".equals(page) && !isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     @Override
     public void onSshChanged() {
-        if ("tools".equals(page) && !isFinishing() && !isDestroyed()) render();
+        if ("tools".equals(page) && !isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     @Override
     public void onAccountChanged() {
-        if (!isFinishing() && !isDestroyed()) render();
+        if (!isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     /** Appearance changed on this screen: restyle everything in place, keeping the scroll position. */
