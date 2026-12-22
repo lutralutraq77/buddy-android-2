@@ -72,14 +72,16 @@ public class ConnectionActivity extends Screen implements Connections.Listener, 
         super.onPause();
     }
 
+    private final Runnable draw = this::render;
+
     @Override
     public void onConnectionsChanged() {
-        if (!isFinishing() && !isDestroyed()) render();
+        if (!isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     @Override
     public void onAccountChanged() {
-        if (!isFinishing() && !isDestroyed()) render();
+        if (!isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     private void render() {

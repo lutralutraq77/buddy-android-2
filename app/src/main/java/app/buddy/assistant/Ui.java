@@ -2304,22 +2304,21 @@ final class Ui {
             FrameLayout iconBox = new FrameLayout(a);
             iconBox.addView(icon(a, (Integer) items[i][0], on ? TEXT : MUTED, 20),
                     new FrameLayout.LayoutParams(dp(a, 20), dp(a, 20), Gravity.CENTER));
+            if (i == NAV_SESSIONS && sessionsBadge > 0) { // on the icon: beside the label a phone has no room left for it
+                TextView b = text(a, sessionsBadge > 9 ? "9+" : String.valueOf(sessionsBadge), 10, ON_ACCENT);
+                b.setTypeface(sans(a, 700));
+                b.setGravity(Gravity.CENTER);
+                b.setIncludeFontPadding(false);
+                b.setMinWidth(dp(a, 15));
+                b.setPaddingRelative(dp(a, 3), 0, dp(a, 3), 0);
+                b.setBackground(rounded(a, ACCENT, 8));
+                iconBox.addView(b, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(a, 15), Gravity.TOP | Gravity.END));
+            }
             it.addView(iconBox, new LinearLayout.LayoutParams(dp(a, 28), dp(a, 28)));
             TextView label = single(text(a, (String) items[i][1], 14, on ? TEXT : MUTED));
             label.setTypeface(sans(a, on ? 600 : 500));
             label.setPaddingRelative(dp(a, 6), 0, 0, 0);
             it.addView(label);
-            if (i == NAV_SESSIONS && sessionsBadge > 0) {
-                TextView b = text(a, String.valueOf(sessionsBadge), 11, ON_ACCENT);
-                b.setTypeface(sans(a, 700));
-                b.setGravity(Gravity.CENTER);
-                b.setMinWidth(dp(a, 18));
-                b.setBackground(rounded(a, ACCENT, 9));
-                b.setPaddingRelative(dp(a, 5), 0, dp(a, 5), 0);
-                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(a, 18));
-                bp.setMarginStart(dp(a, 6));
-                it.addView(b, bp);
-            }
             it.setSelected(on);
             it.setOnClickListener(v -> {
                 if (idx == active) return;

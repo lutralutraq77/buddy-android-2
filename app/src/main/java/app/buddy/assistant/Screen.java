@@ -94,6 +94,47 @@ abstract class Screen extends Activity {
         }, ms);
     }
 
+    /** A finger is on this screen right now. */
+    private boolean touched;
+    /** What waits for it to be lifted (see afterTouch). */
+    private final java.util.LinkedHashSet<Runnable> waiting = new java.util.LinkedHashSet<>();
+
+    /**
+     * Draws this screen anew because something changed by itself (a chat's next step): at once, or as soon as the finger
+     * on it is lifted. Its views are made again, and a button replaced between finger down and finger up never heard
+     * the tap: with a chat at work, the tabs and the chats took a tap only now and then. The same draw waits once.
+     */
+    protected void afterTouch(Runnable draw) {
+        if (touched) waiting.add(draw);
+        else draw.run();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int what = e.getActionMasked();
+        if (what == android.view.MotionEvent.ACTION_DOWN) touched = true;
+        boolean used = super.dispatchTouchEvent(e);
+        if (what == android.view.MotionEvent.ACTION_UP || what == android.view.MotionEvent.ACTION_CANCEL) lifted();
+        return used;
+    }
+
+    /** The finger is gone: what waited comes after the tap's own click, which is posted too. */
+    private void lifted() {
+        touched = false;
+        if (waiting.isEmpty()) return;
+        java.util.List<Runnable> draws = new java.util.ArrayList<>(waiting);
+        waiting.clear();
+        getWindow().getDecorView().post(() -> {
+            if (!isFinishing() && !isDestroyed()) for (Runnable r : draws) afterTouch(r);
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        lifted(); // (a finger still down as the screen goes may never be reported lifted)
+    }
+
     /** Re-apply the theme in place (after a change made on this screen). */
     protected void rethemed() {
         Theme.apply(this);

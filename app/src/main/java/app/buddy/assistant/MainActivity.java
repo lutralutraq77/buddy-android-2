@@ -117,7 +117,8 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         Account.PI.refreshIfStale(this);
     }
 
-    private final Runnable waitingChanged = this::render;
+    private final Runnable draw = this::render;
+    private final Runnable waitingChanged = () -> afterTouch(draw);
 
     private static void bubbleFollows() {
         BuddyService svc = BuddyService.get();
@@ -126,7 +127,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
 
     @Override
     public void onAccountChanged() {
-        if (!isFinishing() && !isDestroyed()) render();
+        if (!isFinishing() && !isDestroyed()) afterTouch(draw);
     }
 
     @Override
@@ -141,7 +142,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
 
     @Override
     public void onChatsChanged() {
-        render();
+        afterTouch(draw); // (comes with every step of a chat at work)
     }
 
     @Override
