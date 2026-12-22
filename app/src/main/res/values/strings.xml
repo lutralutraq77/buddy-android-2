@@ -2677,6 +2677,7 @@
     <string name="watch_still_working">Buddy is still working on your last question.</string>
     <string name="watch_chat_deleted">The chat was deleted on the phone.</string>
     <string name="watch_card_waits">Waiting for you on the phone</string>
+    <string name="watch_unlock">Unlock your phone</string>
     <!-- Other devices: chats and approval cards in a browser on another device, over Tailscale (WebDevices). -->
     <string name="web_title">Other devices</string>
     <string name="web_row">Your chats and cards in a browser on your computer</string>

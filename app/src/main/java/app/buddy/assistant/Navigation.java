@@ -79,7 +79,7 @@ final class Navigation {
         double lat = a.optDouble("lat"), lon = a.optDouble("lon");
         boolean point = MapLink.valid(lat, lon);
         if (!point && to.isEmpty()) return "Say where to: an address in to, or lat and lon.";
-        if (Triggers.locked(svc)) return LOCKED;
+        if (locked()) return LOCKED;
         if (!allowedLocation()) return "Buddy isn't allowed to use the location, which it needs to plan a route.";
         allowed(pkg, true); // (asked before CoMaps opens; without it, only the distance and time are missing below)
         Location here = here();
@@ -152,7 +152,7 @@ final class Navigation {
     }
 
     private String stop(String pkg) throws Exception {
-        if (Triggers.locked(svc)) return LOCKED;
+        if (locked()) return LOCKED;
         Intent open = svc.getPackageManager().getLaunchIntentForPackage(pkg);
         if (open == null) return "CoMaps can't be opened.";
         svc.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -173,9 +173,15 @@ final class Navigation {
         return pressed ? "CoMaps still shows its Stop button. Call read_screen to see." : "CoMaps isn't navigating: it shows no Stop button.";
     }
 
+    /** Still locked, after a question from the watch waited for the user to unlock? */
+    private boolean locked() throws InterruptedException {
+        return Triggers.locked(svc) && !Watch.awaitUnlock(McpServer.CALLER_CHAT.get());
+    }
+
     // --------------------------------------------------------------- buttons
 
     private AccessibilityNodeInfo button(String pkg, String id) {
+        svc.forgetScreen(); // what CoMaps shows now, not what Android remembers of it
         for (AccessibilityWindowInfo w : svc.getWindows()) {
             AccessibilityNodeInfo root = w.getRoot();
             if (root == null || !pkg.contentEquals(String.valueOf(root.getPackageName()))) continue;

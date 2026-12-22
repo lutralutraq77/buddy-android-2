@@ -31,7 +31,7 @@ public final class Watch extends BroadcastReceiver {
     private static final long LOOK_MS = 500, STEP_GAP_MS = 2500, ALIVE_MS = 45_000;
     /** A failed run may go on by itself with another agent (see Fallback): this long before it counts as over. */
     private static final long FAILED_MS = 2000;
-    private static final long SHOWN_MS = 10_000, WAKE_MS = 30 * 60_000L;
+    private static final long SHOWN_MS = 10_000, WAKE_MS = 30 * 60_000L, UNLOCK_MS = 45_000;
     private static final int MAX_QUESTION = 2000;
 
     /** A question of the watch's, from its arrival until the watch has shown the answer. */
@@ -42,6 +42,8 @@ public final class Watch extends BroadcastReceiver {
         long toldAt, endedAt;
         /** The answer went out; only the watch's word that it shows is missing. */
         boolean answered;
+        /** A phone tool waits for the user to unlock the phone. */
+        volatile boolean unlock;
 
         Ask(String id, String chat) {
             this.id = id;
@@ -50,7 +52,7 @@ public final class Watch extends BroadcastReceiver {
     }
 
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static Ask current;
+    private static volatile Ask current;
     private static String lastId = "";
     /** The chat whose run the watch stopped: its end needs no notification either. */
     private static String stopped = "";
@@ -162,9 +164,30 @@ public final class Watch extends BroadcastReceiver {
                 + "the same phone keys (abc def ghi jkl mno pqrs tuv wxyz). If you can answer without using the phone, do. "
                 + "Approval cards and questions only show on the phone, so ask in your reply instead of with a question.\n");
         if (Triggers.locked(app) && !Background.on(app, s.id)) {
-            b.append("The phone is locked right now, so phone tools that need its screen don't work.\n");
+            b.append("The phone is locked right now. A phone tool that needs its screen asks the user, on the watch, to unlock it "
+                    + "and waits for that, so only use one when the answer needs it.\n");
         }
         return b.append('\n').append(text).toString();
+    }
+
+    /**
+     * A phone tool needs the screen for a question from the watch, but the phone is locked, usually in a pocket: the
+     * watch asks the user to unlock it, and the tool waits a little (on its own thread). True once it is unlocked.
+     */
+    static boolean awaitUnlock(String chat) throws InterruptedException {
+        Ask a = current;
+        if (a == null || a.answered || !a.chat.equals(chat)) return false;
+        a.unlock = true;
+        try {
+            long end = SystemClock.elapsedRealtime() + UNLOCK_MS;
+            while (Triggers.locked(app) && current == a && SystemClock.elapsedRealtime() < end) {
+                Thread.sleep(LOOK_MS);
+                main.post(() -> ChatHub.get(app).onToolActivity()); // waiting for the user isn't the agent hanging
+            }
+            return current == a && !Triggers.locked(app);
+        } finally {
+            a.unlock = false;
+        }
     }
 
     private static void stop() {
@@ -197,12 +220,13 @@ public final class Watch extends BroadcastReceiver {
             if (s.running) {
                 a.endedAt = 0;
                 boolean card = BuddyService.cardWaiting(s.id);
-                String text = card ? app.getString(R.string.watch_card_waits) : s.status;
-                String what = (card ? "card" : "work") + text;
+                boolean user = card || a.unlock; // (the watch buzzes)
+                String text = card ? app.getString(R.string.watch_card_waits) : a.unlock ? app.getString(R.string.watch_unlock) : s.status;
+                String what = (user ? "card" : "work") + text;
                 if (!what.equals(a.told) && now - a.toldAt >= STEP_GAP_MS || now - a.toldAt >= ALIVE_MS) {
                     a.told = what;
                     a.toldAt = now;
-                    tell(a.id, card ? "card" : "work", text);
+                    tell(a.id, user ? "card" : "work", text);
                 }
             } else {
                 if (a.endedAt == 0) a.endedAt = now;

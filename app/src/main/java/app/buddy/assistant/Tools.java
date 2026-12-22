@@ -662,7 +662,8 @@ final class Tools {
             String locked = Schedules.awaitUnlock(svc, McpServer.CALLER_CHAT.get(), name);
             if (locked != null) return text(locked);
         }
-        if (SCREEN.contains(name) && !background() && Triggers.locked(svc)) {
+        // (a question from the watch waits for that too)
+        if (SCREEN.contains(name) && !background() && Triggers.locked(svc) && !Watch.awaitUnlock(McpServer.CALLER_CHAT.get())) {
             return text(Browser.available(svc) && !ruleRun()
                     ? "Phone is locked: only notification replies and the background browser work until the user unlocks. "
                     + "For web pages use the browser_* tools; for anything else, tell the user to unlock the phone."
