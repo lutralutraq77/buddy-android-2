@@ -160,8 +160,8 @@ public final class Watch extends BroadcastReceiver {
         StringBuilder b = new StringBuilder("[BUDDY_WATCH] The user sent the message below from their watch, and reads your "
                 + "last reply there, on a tiny screen: answer in at most 50 words of plain text, without markdown, lists, "
                 + "links or emoji. For the way somewhere, use the navigation tool: the watch then shows the turns "
-                + "itself. The message may be typed with predictive text, so a word that doesn't fit may be another one on "
-                + "the same phone keys (abc def ghi jkl mno pqrs tuv wxyz). If you can answer without using the phone, do. "
+                + "itself. The message may be typed on the watch, so a letter that doesn't fit may be a wrong tap on a key "
+                + "beside it. If you can answer without using the phone, do. "
                 + "Approval cards and questions only show on the phone, so ask in your reply instead of with a question.\n");
         if (Triggers.locked(app) && !Background.on(app, s.id)) {
             b.append("The phone is locked right now. A phone tool that needs its screen asks the user, on the watch, to unlock it "
