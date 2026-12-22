@@ -36,6 +36,8 @@
 
     <!-- Needed on Android 11+ to see launchable apps for open_app / list_apps -->
     <queries>
+        <!-- Bangle.js Gadgetbridge, which passes messages between Buddy and the user's watch (see Watch) -->
+        <package android:name="com.espruino.gadgetbridge.banglejs" />
         <!-- the home app, to fold the bubble panel when Recents or Home opens -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -254,6 +256,16 @@
         <receiver
             android:name=".Updates"
             android:exported="false" />
+
+        <activity
+            android:name=".WatchActivity"
+            android:exported="false" />
+
+        <!-- Questions from the user's Bangle.js watch, passed on by Gadgetbridge. Exported for that; anything without the
+             key the user gave the watch is ignored (see Watch) -->
+        <receiver
+            android:name=".Watch"
+            android:exported="true" />
 
         <!-- Scheduled tasks: their alarms (only Buddy's own) -->
         <receiver

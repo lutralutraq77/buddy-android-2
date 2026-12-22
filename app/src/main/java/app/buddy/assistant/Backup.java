@@ -39,7 +39,7 @@ final class Backup {
      * phone's own set-up (its pairing, its services).
      */
     private static final java.util.Set<String> OWN = new java.util.HashSet<>(java.util.Arrays.asList(
-            "token", "bg_token", "bg_paired", "bg_adb_port", "providers", "tailnet_devices",
+            "token", "bg_token", "bg_paired", "bg_adb_port", "providers", "tailnet_devices", "watch_key", "watch_app",
             // (what this phone did after its last restart, and whether its accessibility service is on)
             "bg_restart_boot", "bg_restart_tries", "a11y_wanted", "a11y_restored_at",
             "bg_why", "bg_why_at", "bg_why_pair", // (why this phone's background mode didn't start)
@@ -91,7 +91,7 @@ final class Backup {
                 String xml = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
                 // services and their choices only make sense with their keys, which stay on this phone
                 // nor the tokens and this phone's pairing (see OWN)
-                if (p.equals("buddy")) xml = xml.replaceAll("\\s*<string name=\"(token|bg_token|bg_why|providers|agent_default_[a-z]+)\">[^<]*</string>", "")
+                if (p.equals("buddy")) xml = xml.replaceAll("\\s*<string name=\"(token|bg_token|bg_why|providers|watch_key|watch_app|agent_default_[a-z]+)\">[^<]*</string>", "")
                         .replaceAll("\\s*<(boolean|int|long) name=\"(bg_paired|bg_adb_port|bg_restart_boot|bg_restart_tries|a11y_wanted|a11y_restored_at|bg_why_at|bg_why_pair|bg_shared_power)\"[^>]*/>", "");
                 z.putNextEntry(new ZipEntry("prefs/" + p + ".xml"));
                 z.write(xml.getBytes("UTF-8"));

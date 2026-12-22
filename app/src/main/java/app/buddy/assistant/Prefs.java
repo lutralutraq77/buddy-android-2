@@ -269,6 +269,66 @@ final class Prefs {
 
     /** Settings → Routines: routines started there run on a hidden screen of their own (background mode set up). */
     /** Other devices: paired devices may look at the phone's screen and the hidden screens (Settings → Other devices). */
+    /** What a message from the watch must carry (see Watch); "" until the user connects one. */
+    static String watchKey(Context c) {
+        return sp(c).getString("watch_key", "");
+    }
+
+    /** The watch's key, made the first time: connecting it again keeps the one it has. */
+    static String makeWatchKey(Context c) {
+        String k = watchKey(c);
+        if (k.isEmpty()) {
+            byte[] b = new byte[16];
+            new SecureRandom().nextBytes(b);
+            StringBuilder sb = new StringBuilder();
+            for (byte x : b) sb.append(String.format("%02x", x));
+            k = sb.toString();
+            sp(c).edit().putString("watch_key", k).apply();
+        }
+        return k;
+    }
+
+    /** The version of Ask AI on the watch, as it said when it was connected ("": it has none). */
+    static String watchApp(Context c) {
+        return sp(c).getString("watch_app", "");
+    }
+
+    static void setWatchApp(Context c, String version) {
+        sp(c).edit().putString("watch_app", version).apply();
+    }
+
+    /** The watch has answered with its key. */
+    static boolean watchConnected(Context c) {
+        return !watchKey(c).isEmpty() && sp(c).contains("watch_app");
+    }
+
+    static void forgetWatch(Context c) {
+        sp(c).edit().remove("watch_key").remove("watch_app").remove("watch_chat").apply();
+    }
+
+    /** The agent that answers the watch: the one new chats use, until the user picks another. */
+    static String watchBackend(Context c) {
+        String b = sp(c).getString("watch_backend", "");
+        return b.isEmpty() ? backend(c) : b;
+    }
+
+    static String watchModel(Context c) {
+        return sp(c).getString("watch_model", "");
+    }
+
+    static void setWatchAgent(Context c, String backend, String model) {
+        sp(c).edit().putString("watch_backend", backend).putString("watch_model", model).apply();
+    }
+
+    /** The chat of the watch's last question, for its follow-ups. */
+    static String watchChat(Context c) {
+        return sp(c).getString("watch_chat", "");
+    }
+
+    static void setWatchChat(Context c, String id) {
+        sp(c).edit().putString("watch_chat", id).apply();
+    }
+
     static boolean webScreens(Context c) {
         return sp(c).getBoolean("web_screens", true);
     }

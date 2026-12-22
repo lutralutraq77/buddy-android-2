@@ -27,6 +27,10 @@ Notification rules are optional. Buddy reads notifications only if you add a rul
 - The rule's chat and a short activity list (time, app, sender and what was done) are kept on your phone.
 - You can pause or delete rules in the app, and remove the access in Android's settings at any time.
 
+## Bangle.js watch
+
+Optional, and off until you connect a watch in Buddy's settings. Questions you ask on the watch, and the answers, pass through the Bangle.js Gadgetbridge app on your phone and Bluetooth. A question goes to the agent you picked, as if you had typed it in Buddy. If you turn on Gadgetbridge's own log, it holds them too, and the key Buddy gave the watch.
+
 ## Data sent to the AI service you choose
 
 The agent runs inside the app and talks directly to its own provider. What you type or say, the attachments you add, the screen content the agent reads, and the notifications your rules pass on are sent to:
